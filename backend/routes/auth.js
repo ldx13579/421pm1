@@ -37,6 +37,15 @@ router.post('/register', async (req, res) => {
       });
     }
 
+    // 密码强度校验
+    const passwordCheck = validatePasswordStrength(password);
+    if (!passwordCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: passwordCheck.message
+      });
+    }
+
     // 密码加密
     const saltRounds = 10;
     const hashedPassword = await bcrypt.hash(password, saltRounds);
@@ -302,6 +311,43 @@ router.put('/profile', authenticateToken, async (req, res) => {
   }
 });
 
+// 密码强度验证函数
+function validatePasswordStrength(password) {
+  if (!password || password.length < 6) {
+    return { valid: false, message: '密码长度至少为6位' };
+  }
+  if (password.length > 50) {
+    return { valid: false, message: '密码长度不能超过50位' };
+  }
+  
+  const hasLetter = /[a-zA-Z]/.test(password);
+  const hasNumber = /[0-9]/.test(password);
+  const hasSpecial = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password);
+  
+  if (!hasLetter) {
+    return { valid: false, message: '密码必须包含至少一个字母', level: 'weak' };
+  }
+  
+  const hasLower = /[a-z]/.test(password);
+  const hasUpper = /[A-Z]/.test(password);
+  
+  if (!hasNumber) {
+    return { valid: false, message: '密码必须包含至少一个数字', level: 'weak' };
+  }
+  
+  const strength = {
+    weak: !hasSpecial && (!hasLower || !hasUpper),
+    medium: hasSpecial || (hasLower && hasUpper),
+    strong: hasSpecial && hasLower && hasUpper
+  };
+  
+  return { 
+    valid: true, 
+    message: strength.strong ? '密码强度：强' : strength.medium ? '密码强度：中' : '密码强度：弱',
+    level: strength.strong ? 'strong' : strength.medium ? 'medium' : 'weak'
+  };
+}
+
 // 修改密码
 router.put('/password', authenticateToken, async (req, res) => {
   try {
@@ -312,6 +358,15 @@ router.put('/password', authenticateToken, async (req, res) => {
       return res.status(400).json({
         success: false,
         message: '请输入旧密码和新密码'
+      });
+    }
+
+    // 密码强度校验
+    const passwordCheck = validatePasswordStrength(newPassword);
+    if (!passwordCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: passwordCheck.message
       });
     }
 
@@ -330,6 +385,15 @@ router.put('/password', authenticateToken, async (req, res) => {
       return res.status(400).json({
         success: false,
         message: '旧密码错误'
+      });
+    }
+
+    // 检查新旧密码是否相同
+    const isSamePassword = await bcrypt.compare(newPassword, user.password);
+    if (isSamePassword) {
+      return res.status(400).json({
+        success: false,
+        message: '新密码不能与旧密码相同'
       });
     }
 

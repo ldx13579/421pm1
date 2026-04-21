@@ -643,6 +643,7 @@ async function saveServiceRecord() {
   const heartRateField = document.getElementById('record-heart-rate');
   const temperatureField = document.getElementById('record-temperature');
   const serviceDetailsField = document.getElementById('record-service-details');
+  const saveButton = document.getElementById('btn-save-service-record');
 
   const serviceDate = serviceDateField.value;
   const startTime = startTimeField.value;
@@ -726,6 +727,8 @@ async function saveServiceRecord() {
     notes: document.getElementById('record-notes').value.trim() || null
   };
 
+  setButtonLoading(saveButton, '保存中...');
+
   try {
     let response;
     if (recordId) {
@@ -743,6 +746,8 @@ async function saveServiceRecord() {
   } catch (error) {
     console.error('保存服务记录失败:', error);
     showToast(error.message || '保存失败', 'error');
+  } finally {
+    resetButtonState(saveButton);
   }
 }
 
@@ -753,6 +758,7 @@ async function updateProfile(e) {
   const phoneField = document.getElementById('profile-phone');
   const emailField = document.getElementById('profile-email');
   const experienceField = document.getElementById('profile-experience');
+  const form = e.target;
 
   const name = nameField.value.trim();
   const phone = phoneField.value.trim();
@@ -784,7 +790,8 @@ async function updateProfile(e) {
 
   if (experience && !Validators.number(experience, 0, 100)) {
     showFieldError(experienceField, '工作年限应在0-100年之间');
-    isValid = false;  } else {
+    isValid = false;
+  } else {
     clearFieldError(experienceField);
   }
 
@@ -803,6 +810,8 @@ async function updateProfile(e) {
     bio: document.getElementById('profile-bio').value.trim() || null
   };
 
+  disableForm(form);
+
   try {
     const response = await authApi.updateProfile(profileData);
     if (response.success) {
@@ -816,6 +825,8 @@ async function updateProfile(e) {
   } catch (error) {
     console.error('更新个人信息失败:', error);
     showToast(error.message || '更新失败', 'error');
+  } finally {
+    enableForm(form);
   }
 }
 
@@ -825,6 +836,7 @@ async function changePassword(e) {
   const currentPasswordField = document.getElementById('current-password');
   const newPasswordField = document.getElementById('new-password');
   const confirmNewPasswordField = document.getElementById('confirm-new-password');
+  const form = e.target;
 
   const currentPassword = currentPasswordField.value;
   const newPassword = newPasswordField.value;
@@ -840,13 +852,14 @@ async function changePassword(e) {
   }
 
   if (!Validators.password(newPassword)) {
-    showFieldError(newPasswordField, '新密码长度至少为6位');
+    showFieldError(newPasswordField, '新密码长度至少为6位，必须包含字母和数字');
     isValid = false;
   } else {
     clearFieldError(newPasswordField);
     const strengthResult = Validators.passwordStrength(newPassword);
     if (strengthResult.level === 'weak') {
-      showToast(strengthResult.message, 'warning');
+      showFieldError(newPasswordField, strengthResult.message);
+      isValid = false;
     }
   }
 
@@ -862,6 +875,8 @@ async function changePassword(e) {
     return;
   }
 
+  disableForm(form);
+
   try {
     const response = await authApi.changePassword(currentPassword, newPassword);
     if (response.success) {
@@ -871,5 +886,7 @@ async function changePassword(e) {
   } catch (error) {
     console.error('修改密码失败:', error);
     showToast(error.message || '修改密码失败', 'error');
+  } finally {
+    enableForm(form);
   }
 }
