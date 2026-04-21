@@ -76,8 +76,9 @@ body {
 
 .role-btn.active {
   border-color: #667eea;
-  background: #667eea;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
+  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
 }
 
 .role-btn i {
@@ -96,6 +97,22 @@ body {
   font-weight: 600;
   color: #333;
   font-size: 14px;
+}
+
+.form-group label .required {
+  color: #ff416c;
+  margin-left: 3px;
+}
+
+.form-group .form-hint {
+  font-size: 12px;
+  color: #999;
+  margin-top: 5px;
+  display: block;
+}
+
+.form-group .form-hint i {
+  margin-right: 4px;
 }
 
 .form-group input,

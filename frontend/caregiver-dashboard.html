@@ -194,16 +194,19 @@
           </div>
           <form id="password-form">
             <div class="form-group">
-              <label>当前密码</label>
+              <label>当前密码<span class="required">*</span></label>
               <input type="password" id="current-password" placeholder="请输入当前密码" required>
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 请输入您当前的登录密码</span>
             </div>
             <div class="form-group">
-              <label>新密码</label>
+              <label>新密码<span class="required">*</span></label>
               <input type="password" id="new-password" placeholder="请输入新密码（至少6位）" required>
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 至少6位字符，建议包含字母、数字和特殊字符</span>
             </div>
             <div class="form-group">
-              <label>确认新密码</label>
+              <label>确认新密码<span class="required">*</span></label>
               <input type="password" id="confirm-new-password" placeholder="请再次输入新密码" required>
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 请再次输入新密码以确认</span>
             </div>
             <button type="submit" class="btn btn-warning">
               <i class="fas fa-key"></i> 修改密码
@@ -241,17 +244,20 @@
           
           <div class="form-row">
             <div class="form-group">
-              <label>服务日期 <span style="color: red;">*</span></label>
+              <label>服务日期<span class="required">*</span></label>
               <input type="date" id="record-service-date" required>
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 请选择实际服务日期</span>
             </div>
             <div class="form-group">
               <label>开始时间</label>
               <input type="time" id="record-start-time">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 服务开始的具体时间</span>
             </div>
           </div>
           <div class="form-group">
             <label>结束时间</label>
             <input type="time" id="record-end-time">
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 服务结束的具体时间</span>
           </div>
           
           <div class="detail-section" style="margin-top: 20px;">
@@ -262,16 +268,19 @@
             <div class="form-group">
               <label>血压</label>
               <input type="text" id="record-blood-pressure" placeholder="如：120/80 mmHg">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 正常范围：收缩压90-140mmHg，舒张压60-90mmHg</span>
             </div>
             <div class="form-group">
               <label>心率（次/分）</label>
               <input type="number" id="record-heart-rate" placeholder="如：75">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 正常范围：60-100次/分</span>
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
               <label>体温（°C）</label>
               <input type="number" id="record-temperature" placeholder="如：36.5" step="0.1">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 正常范围：36.3-37.2°C</span>
             </div>
             <div class="form-group">
               <label>精神状态</label>
@@ -286,10 +295,12 @@
           <div class="form-group">
             <label>健康状况描述</label>
             <textarea id="record-health-status" placeholder="请描述老人的健康状况"></textarea>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 如：精神状态良好、食欲正常、睡眠质量等</span>
           </div>
           <div class="form-group">
             <label>用药情况</label>
             <textarea id="record-medication" placeholder="请描述老人的用药情况"></textarea>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 记录老人服用的药物名称、剂量、服用时间等</span>
           </div>
           
           <div class="detail-section" style="margin-top: 20px;">
@@ -297,12 +308,14 @@
           </div>
           
           <div class="form-group">
-            <label>服务详情 <span style="color: red;">*</span></label>
+            <label>服务详情<span class="required">*</span></label>
             <textarea id="record-service-details" placeholder="请详细描述本次服务内容" required></textarea>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 请详细记录本次服务的具体内容，如：洗漱、喂饭、康复训练等</span>
           </div>
           <div class="form-group">
             <label>备注</label>
             <textarea id="record-notes" placeholder="其他需要记录的信息"></textarea>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 如有特殊情况或需要提醒的事项，请在此记录</span>
           </div>
         </form>
       </div>

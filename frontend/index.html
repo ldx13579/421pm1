@@ -34,12 +34,14 @@
 
         <form id="login-form">
           <div class="form-group">
-            <label for="login-username">用户名</label>
+            <label for="login-username">用户名<span class="required">*</span></label>
             <input type="text" id="login-username" placeholder="请输入用户名" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 请输入您注册时使用的用户名</span>
           </div>
           <div class="form-group">
-            <label for="login-password">密码</label>
+            <label for="login-password">密码<span class="required">*</span></label>
             <input type="password" id="login-password" placeholder="请输入密码" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 请输入您的登录密码，区分大小写</span>
           </div>
           <button type="submit" class="btn btn-primary">
             <i class="fas fa-sign-in-alt"></i> 登录
@@ -78,28 +80,34 @@
 
         <form id="register-form">
           <div class="form-group">
-            <label for="register-username">用户名 <span style="color: red;">*</span></label>
+            <label for="register-username">用户名<span class="required">*</span></label>
             <input type="text" id="register-username" placeholder="请输入用户名" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 2-20个字符，支持字母、数字、下划线，登录时使用</span>
           </div>
           <div class="form-group">
-            <label for="register-name">姓名 <span style="color: red;">*</span></label>
+            <label for="register-name">姓名<span class="required">*</span></label>
             <input type="text" id="register-name" placeholder="请输入真实姓名" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 请输入您的真实姓名</span>
           </div>
           <div class="form-group">
             <label for="register-phone">手机号</label>
             <input type="tel" id="register-phone" placeholder="请输入手机号">
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 可选，用于接收通知和紧急联系</span>
           </div>
           <div class="form-group">
             <label for="register-email">邮箱</label>
             <input type="email" id="register-email" placeholder="请输入邮箱">
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 可选，用于找回密码和接收系统通知</span>
           </div>
           <div class="form-group">
-            <label for="register-password">密码 <span style="color: red;">*</span></label>
+            <label for="register-password">密码<span class="required">*</span></label>
             <input type="password" id="register-password" placeholder="请输入密码" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 至少6位字符，建议包含字母、数字和特殊字符以提高安全性</span>
           </div>
           <div class="form-group">
-            <label for="register-confirm-password">确认密码 <span style="color: red;">*</span></label>
+            <label for="register-confirm-password">确认密码<span class="required">*</span></label>
             <input type="password" id="register-confirm-password" placeholder="请再次输入密码" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 请再次输入密码以确认</span>
           </div>
           <button type="submit" class="btn btn-primary">
             <i class="fas fa-user-plus"></i> 注册
