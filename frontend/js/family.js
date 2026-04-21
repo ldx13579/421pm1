@@ -668,13 +668,18 @@ function initForms() {
 }
 
 async function saveElder() {
+  const saveBtn = document.getElementById('btn-save-elder');
+  
+  if (isFormSubmitting(saveBtn)) {
+    return;
+  }
+
   const elderId = document.getElementById('elder-id').value;
   const nameField = document.getElementById('elder-name');
   const ageField = document.getElementById('elder-age');
   const idCardField = document.getElementById('elder-id-card');
   const phoneField = document.getElementById('elder-phone');
   const emergencyPhoneField = document.getElementById('elder-emergency-phone');
-  const saveButton = document.getElementById('btn-save-elder');
 
   const name = nameField.value.trim();
   const age = ageField.value;
@@ -724,6 +729,8 @@ async function saveElder() {
     return;
   }
 
+  setFormSubmitting(saveBtn, true, '保存中...');
+
   const elderData = {
     name: name,
     age: age ? parseInt(age) : null,
@@ -738,8 +745,6 @@ async function saveElder() {
     emergency_phone: emergencyPhone || null,
     notes: document.getElementById('elder-notes').value.trim() || null
   };
-
-  setButtonLoading(saveButton, '保存中...');
 
   try {
     let response;
@@ -759,17 +764,22 @@ async function saveElder() {
     console.error('保存老人信息失败:', error);
     showToast(error.message || '保存失败', 'error');
   } finally {
-    resetButtonState(saveButton);
+    setFormSubmitting(saveBtn, false);
   }
 }
 
 async function saveAppointment() {
+  const saveBtn = document.getElementById('btn-save-appointment');
+  
+  if (isFormSubmitting(saveBtn)) {
+    return;
+  }
+
   const elderSelect = document.getElementById('appointment-elder');
   const serviceTypeSelect = document.getElementById('appointment-service-type');
   const dateField = document.getElementById('appointment-date');
   const timeField = document.getElementById('appointment-time');
   const durationField = document.getElementById('appointment-duration');
-  const saveButton = document.getElementById('btn-save-appointment');
 
   const elderId = elderSelect.value;
   const serviceType = serviceTypeSelect.value;
@@ -841,6 +851,8 @@ async function saveAppointment() {
     return;
   }
 
+  setFormSubmitting(saveBtn, true, '提交中...');
+
   const appointmentData = {
     elder_id: parseInt(elderId),
     service_type: serviceType,
@@ -849,8 +861,6 @@ async function saveAppointment() {
     duration: duration ? parseInt(duration) : 60,
     notes: document.getElementById('appointment-notes').value.trim() || null
   };
-
-  setButtonLoading(saveButton, '创建中...');
 
   try {
     const response = await appointmentsApi.create(appointmentData);
@@ -865,18 +875,23 @@ async function saveAppointment() {
     console.error('创建预约失败:', error);
     showToast(error.message || '创建预约失败', 'error');
   } finally {
-    resetButtonState(saveButton);
+    setFormSubmitting(saveBtn, false);
   }
 }
 
 async function updateProfile(e) {
   e.preventDefault();
 
+  const form = e.target;
+  
+  if (isFormSubmitting(form)) {
+    return;
+  }
+
   const nameField = document.getElementById('profile-name');
   const phoneField = document.getElementById('profile-phone');
   const emailField = document.getElementById('profile-email');
   const emergencyPhoneField = document.getElementById('profile-emergency-phone');
-  const form = e.target;
 
   const name = nameField.value.trim();
   const phone = phoneField.value.trim();
@@ -918,6 +933,8 @@ async function updateProfile(e) {
     return;
   }
 
+  setFormSubmitting(form, true, '保存中...');
+
   const profileData = {
     name: name || null,
     phone: phone || null,
@@ -927,8 +944,6 @@ async function updateProfile(e) {
     emergency_contact: document.getElementById('profile-emergency-contact').value.trim() || null,
     emergency_phone: emergencyPhone || null
   };
-
-  disableForm(form);
 
   try {
     const response = await authApi.updateProfile(profileData);
@@ -944,17 +959,22 @@ async function updateProfile(e) {
     console.error('更新个人信息失败:', error);
     showToast(error.message || '更新失败', 'error');
   } finally {
-    enableForm(form);
+    setFormSubmitting(form, false);
   }
 }
 
 async function changePassword(e) {
   e.preventDefault();
 
+  const form = e.target;
+  
+  if (isFormSubmitting(form)) {
+    return;
+  }
+
   const currentPasswordField = document.getElementById('current-password');
   const newPasswordField = document.getElementById('new-password');
   const confirmNewPasswordField = document.getElementById('confirm-new-password');
-  const form = e.target;
 
   const currentPassword = currentPasswordField.value;
   const newPassword = newPasswordField.value;
@@ -970,14 +990,15 @@ async function changePassword(e) {
   }
 
   if (!Validators.password(newPassword)) {
-    showFieldError(newPasswordField, '新密码长度至少为6位，必须包含字母和数字');
+    showFieldError(newPasswordField, '新密码长度至少为6位');
     isValid = false;
   } else {
-    clearFieldError(newPasswordField);
     const strengthResult = Validators.passwordStrength(newPassword);
     if (strengthResult.level === 'weak') {
       showFieldError(newPasswordField, strengthResult.message);
       isValid = false;
+    } else {
+      clearFieldError(newPasswordField);
     }
   }
 
@@ -988,12 +1009,17 @@ async function changePassword(e) {
     clearFieldError(confirmNewPasswordField);
   }
 
+  if (currentPassword === newPassword) {
+    showFieldError(newPasswordField, '新密码不能与旧密码相同');
+    isValid = false;
+  }
+
   if (!isValid) {
     showToast('请检查表单中的错误', 'error');
     return;
   }
 
-  disableForm(form);
+  setFormSubmitting(form, true, '修改中...');
 
   try {
     const response = await authApi.changePassword(currentPassword, newPassword);
@@ -1005,6 +1031,6 @@ async function changePassword(e) {
     console.error('修改密码失败:', error);
     showToast(error.message || '修改密码失败', 'error');
   } finally {
-    enableForm(form);
+    setFormSubmitting(form, false);
   }
 }

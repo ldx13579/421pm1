@@ -37,12 +37,12 @@ router.post('/register', async (req, res) => {
       });
     }
 
-    // 密码强度校验
-    const passwordCheck = validatePasswordStrength(password);
-    if (!passwordCheck.valid) {
+    // 密码强度验证
+    const passwordStrength = checkPasswordStrength(password);
+    if (passwordStrength.level === 'weak') {
       return res.status(400).json({
         success: false,
-        message: passwordCheck.message
+        message: passwordStrength.message
       });
     }
 
@@ -311,43 +311,6 @@ router.put('/profile', authenticateToken, async (req, res) => {
   }
 });
 
-// 密码强度验证函数
-function validatePasswordStrength(password) {
-  if (!password || password.length < 6) {
-    return { valid: false, message: '密码长度至少为6位' };
-  }
-  if (password.length > 50) {
-    return { valid: false, message: '密码长度不能超过50位' };
-  }
-  
-  const hasLetter = /[a-zA-Z]/.test(password);
-  const hasNumber = /[0-9]/.test(password);
-  const hasSpecial = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password);
-  
-  if (!hasLetter) {
-    return { valid: false, message: '密码必须包含至少一个字母', level: 'weak' };
-  }
-  
-  const hasLower = /[a-z]/.test(password);
-  const hasUpper = /[A-Z]/.test(password);
-  
-  if (!hasNumber) {
-    return { valid: false, message: '密码必须包含至少一个数字', level: 'weak' };
-  }
-  
-  const strength = {
-    weak: !hasSpecial && (!hasLower || !hasUpper),
-    medium: hasSpecial || (hasLower && hasUpper),
-    strong: hasSpecial && hasLower && hasUpper
-  };
-  
-  return { 
-    valid: true, 
-    message: strength.strong ? '密码强度：强' : strength.medium ? '密码强度：中' : '密码强度：弱',
-    level: strength.strong ? 'strong' : strength.medium ? 'medium' : 'weak'
-  };
-}
-
 // 修改密码
 router.put('/password', authenticateToken, async (req, res) => {
   try {
@@ -358,15 +321,6 @@ router.put('/password', authenticateToken, async (req, res) => {
       return res.status(400).json({
         success: false,
         message: '请输入旧密码和新密码'
-      });
-    }
-
-    // 密码强度校验
-    const passwordCheck = validatePasswordStrength(newPassword);
-    if (!passwordCheck.valid) {
-      return res.status(400).json({
-        success: false,
-        message: passwordCheck.message
       });
     }
 
@@ -388,12 +342,21 @@ router.put('/password', authenticateToken, async (req, res) => {
       });
     }
 
-    // 检查新旧密码是否相同
-    const isSamePassword = await bcrypt.compare(newPassword, user.password);
-    if (isSamePassword) {
+    // 检查新密码是否与旧密码相同
+    const isSameAsOld = await bcrypt.compare(newPassword, user.password);
+    if (isSameAsOld) {
       return res.status(400).json({
         success: false,
         message: '新密码不能与旧密码相同'
+      });
+    }
+
+    // 密码强度验证
+    const passwordStrength = checkPasswordStrength(newPassword);
+    if (passwordStrength.level === 'weak') {
+      return res.status(400).json({
+        success: false,
+        message: passwordStrength.message
       });
     }
 
@@ -420,5 +383,31 @@ router.put('/password', authenticateToken, async (req, res) => {
     });
   }
 });
+
+// 密码强度检查函数
+function checkPasswordStrength(password) {
+  if (!password || password.length < 6) {
+    return { level: 'weak', message: '密码长度至少为6位' };
+  }
+
+  if (password.length > 50) {
+    return { level: 'weak', message: '密码长度不能超过50位' };
+  }
+
+  let score = 0;
+
+  if (password.length >= 8) score++;
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score++;
+  if (/\d/.test(password)) score++;
+  if (/[!@#$%^&*(),.?":{}|<>_\-+=\[\]\\\/~`]/.test(password)) score++;
+
+  if (score <= 1) {
+    return { level: 'weak', message: '密码强度太弱，请至少包含字母、数字、特殊字符中的两种' };
+  } else if (score === 2) {
+    return { level: 'medium', message: '密码强度中等' };
+  } else {
+    return { level: 'strong', message: '密码强度良好' };
+  }
+}
 
 module.exports = router;

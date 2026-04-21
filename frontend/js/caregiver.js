@@ -632,6 +632,12 @@ function initForms() {
 }
 
 async function saveServiceRecord() {
+  const saveBtn = document.getElementById('btn-save-service-record');
+  
+  if (isFormSubmitting(saveBtn)) {
+    return;
+  }
+
   const recordId = document.getElementById('record-id').value;
   const appointmentId = document.getElementById('record-appointment-id').value;
   const elderId = document.getElementById('record-elder-id').value;
@@ -643,7 +649,6 @@ async function saveServiceRecord() {
   const heartRateField = document.getElementById('record-heart-rate');
   const temperatureField = document.getElementById('record-temperature');
   const serviceDetailsField = document.getElementById('record-service-details');
-  const saveButton = document.getElementById('btn-save-service-record');
 
   const serviceDate = serviceDateField.value;
   const startTime = startTimeField.value;
@@ -711,6 +716,8 @@ async function saveServiceRecord() {
     return;
   }
 
+  setFormSubmitting(saveBtn, true, '保存中...');
+
   const recordData = {
     appointment_id: appointmentId ? parseInt(appointmentId) : null,
     elder_id: parseInt(elderId),
@@ -726,8 +733,6 @@ async function saveServiceRecord() {
     service_details: serviceDetails,
     notes: document.getElementById('record-notes').value.trim() || null
   };
-
-  setButtonLoading(saveButton, '保存中...');
 
   try {
     let response;
@@ -747,18 +752,23 @@ async function saveServiceRecord() {
     console.error('保存服务记录失败:', error);
     showToast(error.message || '保存失败', 'error');
   } finally {
-    resetButtonState(saveButton);
+    setFormSubmitting(saveBtn, false);
   }
 }
 
 async function updateProfile(e) {
   e.preventDefault();
 
+  const form = e.target;
+  
+  if (isFormSubmitting(form)) {
+    return;
+  }
+
   const nameField = document.getElementById('profile-name');
   const phoneField = document.getElementById('profile-phone');
   const emailField = document.getElementById('profile-email');
   const experienceField = document.getElementById('profile-experience');
-  const form = e.target;
 
   const name = nameField.value.trim();
   const phone = phoneField.value.trim();
@@ -790,8 +800,7 @@ async function updateProfile(e) {
 
   if (experience && !Validators.number(experience, 0, 100)) {
     showFieldError(experienceField, '工作年限应在0-100年之间');
-    isValid = false;
-  } else {
+    isValid = false;  } else {
     clearFieldError(experienceField);
   }
 
@@ -799,6 +808,8 @@ async function updateProfile(e) {
     showToast('请检查表单中的错误', 'error');
     return;
   }
+
+  setFormSubmitting(form, true, '保存中...');
 
   const profileData = {
     name: name || null,
@@ -809,8 +820,6 @@ async function updateProfile(e) {
     skills: document.getElementById('profile-skills').value.trim() || null,
     bio: document.getElementById('profile-bio').value.trim() || null
   };
-
-  disableForm(form);
 
   try {
     const response = await authApi.updateProfile(profileData);
@@ -826,17 +835,22 @@ async function updateProfile(e) {
     console.error('更新个人信息失败:', error);
     showToast(error.message || '更新失败', 'error');
   } finally {
-    enableForm(form);
+    setFormSubmitting(form, false);
   }
 }
 
 async function changePassword(e) {
   e.preventDefault();
 
+  const form = e.target;
+  
+  if (isFormSubmitting(form)) {
+    return;
+  }
+
   const currentPasswordField = document.getElementById('current-password');
   const newPasswordField = document.getElementById('new-password');
   const confirmNewPasswordField = document.getElementById('confirm-new-password');
-  const form = e.target;
 
   const currentPassword = currentPasswordField.value;
   const newPassword = newPasswordField.value;
@@ -852,14 +866,15 @@ async function changePassword(e) {
   }
 
   if (!Validators.password(newPassword)) {
-    showFieldError(newPasswordField, '新密码长度至少为6位，必须包含字母和数字');
+    showFieldError(newPasswordField, '新密码长度至少为6位');
     isValid = false;
   } else {
-    clearFieldError(newPasswordField);
     const strengthResult = Validators.passwordStrength(newPassword);
     if (strengthResult.level === 'weak') {
       showFieldError(newPasswordField, strengthResult.message);
       isValid = false;
+    } else {
+      clearFieldError(newPasswordField);
     }
   }
 
@@ -870,12 +885,17 @@ async function changePassword(e) {
     clearFieldError(confirmNewPasswordField);
   }
 
+  if (currentPassword === newPassword) {
+    showFieldError(newPasswordField, '新密码不能与旧密码相同');
+    isValid = false;
+  }
+
   if (!isValid) {
     showToast('请检查表单中的错误', 'error');
     return;
   }
 
-  disableForm(form);
+  setFormSubmitting(form, true, '修改中...');
 
   try {
     const response = await authApi.changePassword(currentPassword, newPassword);
@@ -887,6 +907,6 @@ async function changePassword(e) {
     console.error('修改密码失败:', error);
     showToast(error.message || '修改密码失败', 'error');
   } finally {
-    enableForm(form);
+    setFormSubmitting(form, false);
   }
 }

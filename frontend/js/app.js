@@ -27,46 +27,28 @@ const Validators = {
     if (value.length > 50) {
       return { valid: false, message: '密码长度不能超过50个字符' };
     }
-    if (!/[a-zA-Z]/.test(value)) {
-      return { valid: false, message: '密码必须包含至少一个字母' };
-    }
-    if (!/[0-9]/.test(value)) {
-      return { valid: false, message: '密码必须包含至少一个数字' };
-    }
     return { valid: true };
   },
 
   passwordStrength: function(value) {
+    let score = 0;
     if (!value) return { score: 0, level: 'weak', message: '请输入密码' };
     
-    if (value.length < 6) {
-      return { score: 0, level: 'weak', message: '密码长度不能少于6个字符' };
-    }
-    
-    const hasLetter = /[a-zA-Z]/.test(value);
-    const hasNumber = /[0-9]/.test(value);
-    
-    if (!hasLetter) {
-      return { score: 1, level: 'weak', message: '密码必须包含至少一个字母' };
-    }
-    if (!hasNumber) {
-      return { score: 2, level: 'weak', message: '密码必须包含至少一个数字' };
-    }
-    
-    let score = 3;
+    if (value.length >= 6) score += 1;
     if (value.length >= 8) score += 1;
     if (value.length >= 12) score += 1;
     if (/[a-z]/.test(value)) score += 1;
     if (/[A-Z]/.test(value)) score += 1;
+    if (/[0-9]/.test(value)) score += 1;
     if (/[^a-zA-Z0-9]/.test(value)) score += 1;
 
     let level, message;
-    if (score <= 4) {
+    if (score <= 2) {
       level = 'weak';
-      message = '密码强度较弱，建议增加长度、大小写和特殊字符';
-    } else if (score <= 6) {
+      message = '密码强度较弱，建议增加长度和复杂度';
+    } else if (score <= 4) {
       level = 'medium';
-      message = '密码强度一般，建议增加特殊字符或大小写';
+      message = '密码强度一般，建议增加特殊字符';
     } else {
       level = 'strong';
       message = '密码强度良好';
@@ -384,55 +366,6 @@ function restrictFutureDates(dateInputs, timeInputs = []) {
   }
 }
 
-function setButtonLoading(button, loadingText = '处理中...') {
-  if (!button) return;
-  button.dataset.originalText = button.innerHTML;
-  button.disabled = true;
-  button.style.opacity = '0.7';
-  button.style.cursor = 'not-allowed';
-  button.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${loadingText}`;
-}
-
-function resetButtonState(button) {
-  if (!button) return;
-  button.disabled = false;
-  button.style.opacity = '';
-  button.style.cursor = '';
-  if (button.dataset.originalText) {
-    button.innerHTML = button.dataset.originalText;
-  }
-}
-
-function disableForm(formElement) {
-  if (!formElement) return;
-  const submitButton = formElement.querySelector('button[type="submit"]') || 
-                        formElement.querySelector('button:not([type])');
-  if (submitButton) {
-    setButtonLoading(submitButton);
-  }
-  const inputs = formElement.querySelectorAll('input, select, textarea, button');
-  inputs.forEach(input => {
-    if (input.type !== 'hidden') {
-      input.disabled = true;
-    }
-  });
-}
-
-function enableForm(formElement) {
-  if (!formElement) return;
-  const submitButton = formElement.querySelector('button[type="submit"]') || 
-                        formElement.querySelector('button:not([type])');
-  if (submitButton) {
-    resetButtonState(submitButton);
-  }
-  const inputs = formElement.querySelectorAll('input, select, textarea, button');
-  inputs.forEach(input => {
-    if (input.type !== 'hidden') {
-      input.disabled = false;
-    }
-  });
-}
-
 document.addEventListener('DOMContentLoaded', () => {
   initRoleSelector();
   initLoginForm();
@@ -454,6 +387,42 @@ function showToast(message, type = 'info') {
     toast.style.animation = 'toastSlideIn 0.3s ease reverse';
     setTimeout(() => toast.remove(), 300);
   }, 3000);
+}
+
+let submittingForms = new WeakSet();
+
+function setFormSubmitting(formOrButton, isSubmitting, loadingText = '提交中...') {
+  let button;
+  let form;
+
+  if (formOrButton.tagName === 'FORM') {
+    form = formOrButton;
+    button = form.querySelector('button[type="submit"]') || form.querySelector('.btn-primary');
+  } else {
+    button = formOrButton;
+    form = button.closest('form');
+  }
+
+  if (!button) return;
+
+  if (isSubmitting) {
+    submittingForms.add(form || button);
+    button.dataset.originalText = button.innerHTML;
+    button.disabled = true;
+    button.style.opacity = '0.6';
+    button.style.pointerEvents = 'none';
+    button.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${loadingText}`;
+  } else {
+    submittingForms.delete(form || button);
+    button.disabled = false;
+    button.style.opacity = '';
+    button.style.pointerEvents = '';
+    button.innerHTML = button.dataset.originalText || button.innerHTML;
+  }
+}
+
+function isFormSubmitting(formOrButton) {
+  return submittingForms.has(formOrButton);
 }
 
 function initRoleSelector() {
@@ -496,6 +465,10 @@ function initLoginForm() {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     
+    if (isFormSubmitting(form)) {
+      return;
+    }
+    
     const fieldRules = {
       '#login-username': [{ type: 'username' }],
       '#login-password': [{ type: 'password' }]
@@ -508,8 +481,8 @@ function initLoginForm() {
     const username = document.getElementById('login-username').value.trim();
     const password = document.getElementById('login-password').value;
 
-    disableForm(form);
-    
+    setFormSubmitting(form, true, '登录中...');
+
     try {
       const response = await authApi.login(username, password);
       
@@ -525,7 +498,8 @@ function initLoginForm() {
       }
     } catch (error) {
       showToast(error.message || '登录失败，请检查用户名和密码', 'error');
-      enableForm(form);
+    } finally {
+      setFormSubmitting(form, false);
     }
   });
 }
@@ -536,6 +510,10 @@ function initRegisterForm() {
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    
+    if (isFormSubmitting(form)) {
+      return;
+    }
     
     const fieldRules = {
       '#register-username': [{ type: 'username' }],
@@ -568,9 +546,11 @@ function initRegisterForm() {
     if (strengthResult.level === 'weak') {
       showFieldError(passwordField, strengthResult.message);
       return;
+    } else {
+      clearFieldError(passwordField);
     }
 
-    disableForm(form);
+    setFormSubmitting(form, true, '注册中...');
 
     try {
       const response = await authApi.register({
@@ -590,11 +570,11 @@ function initRegisterForm() {
         
         document.getElementById('login-username').value = username;
         document.getElementById('register-form').reset();
-        enableForm(form);
       }
     } catch (error) {
       showToast(error.message || '注册失败，请重试', 'error');
-      enableForm(form);
+    } finally {
+      setFormSubmitting(form, false);
     }
   });
 

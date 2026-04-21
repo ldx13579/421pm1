@@ -34,35 +34,18 @@ const getRole = () => {
   return user ? user.role : null;
 };
 
-const pendingRequests = new Map();
-
-const getRequestKey = (endpoint, options = {}) => {
-  return `${options.method || 'GET'}:${endpoint}`;
-};
-
 const apiRequest = async (endpoint, options = {}) => {
-  const requestKey = getRequestKey(endpoint, options);
-  const method = options.method || 'GET';
-  
-  if (method !== 'GET' && pendingRequests.has(requestKey)) {
-    throw new Error('请求处理中，请勿重复提交');
-  }
-  
-  if (method !== 'GET') {
-    pendingRequests.set(requestKey, true);
+  const token = getToken();
+  const headers = {
+    'Content-Type': 'application/json',
+    ...options.headers
+  };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
   }
 
   try {
-    const token = getToken();
-    const headers = {
-      'Content-Type': 'application/json',
-      ...options.headers
-    };
-
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
       headers
@@ -78,15 +61,7 @@ const apiRequest = async (endpoint, options = {}) => {
   } catch (error) {
     console.error('API请求错误:', error);
     throw error;
-  } finally {
-    if (method !== 'GET') {
-      pendingRequests.delete(requestKey);
-    }
   }
-};
-
-const clearPendingRequests = () => {
-  pendingRequests.clear();
 };
 
 const authApi = {
