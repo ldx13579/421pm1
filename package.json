@@ -1,0 +1,25 @@
+{
+  "name": "community-care-system",
+  "version": "1.0.0",
+  "description": "社区养老系统 - 前后端完整实现",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "cd backend && npm start",
+    "dev": "cd backend && npm run dev",
+    "install:backend": "cd backend && npm install",
+    "install:all": "npm run install:backend",
+    "setup": "npm run install:all",
+    "serve:frontend": "npx serve frontend -p 8080"
+  },
+  "keywords": [
+    "community",
+    "elderly",
+    "care",
+    "healthcare"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "serve": "^14.2.1"
+  }
+}
