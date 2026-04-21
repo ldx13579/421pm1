@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>医护中心 - 社区养老系统</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="medical-dashboard.html" class="navbar-brand">
+        <i class="fas fa-heartbeat"></i>
+        <h1>社区养老系统</h1>
+      </a>
+      <div class="navbar-menu">
+        <a href="#" class="nav-link active" data-tab="dashboard">
+          <i class="fas fa-home"></i> 首页
+        </a>
+        <a href="#" class="nav-link" data-tab="records">
+          <i class="fas fa-file-medical"></i> 服务记录
+        </a>
+        <a href="#" class="nav-link" data-tab="profile">
+          <i class="fas fa-user-cog"></i> 个人中心
+        </a>
+        <div class="user-info">
+          <div>
+            <div class="user-name"></div>
+            <div class="user-role"></div>
+          </div>
+          <a href="#" data-action="logout" style="color: #ff416c; margin-left: 10px;">
+            <i class="fas fa-sign-out-alt"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="container">
+      <div id="tab-dashboard" class="tab-content active">
+        <div class="page-header">
+          <h2><i class="fas fa-home"></i> 欢迎回来</h2>
+          <p>查看社区老人的健康状况和服务记录</p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card primary">
+            <div class="stat-icon"><i class="fas fa-users"></i></div>
+            <div class="stat-value" id="stat-total-records">0</div>
+            <div class="stat-label">服务记录</div>
+          </div>
+          <div class="stat-card success">
+            <div class="stat-icon"><i class="fas fa-heartbeat"></i></div>
+            <div class="stat-value" id="stat-healthy-elders">-</div>
+            <div class="stat-label">健康老人</div>
+          </div>
+          <div class="stat-card warning">
+            <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+            <div class="stat-value" id="stat-attention-elders">-</div>
+            <div class="stat-label">需关注</div>
+          </div>
+          <div class="stat-card danger">
+            <div class="stat-icon"><i class="fas fa-file-medical-alt"></i></div>
+            <div class="stat-value" id="stat-medical-records">-</div>
+            <div class="stat-label">医疗记录</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="fas fa-file-medical"></i> 最近服务记录</h3>
+          </div>
+          <div id="recent-records-list" class="list-group">
+            <div class="empty-state">
+              <i class="fas fa-file-medical-alt"></i>
+              <p>暂无服务记录</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-records" class="tab-content">
+        <div class="page-header">
+          <h2><i class="fas fa-file-medical"></i> 服务记录</h2>
+          <p>查看所有老人的服务记录和健康状况</p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>服务记录列表</h3>
+          </div>
+          <div id="service-records-list" class="list-group">
+            <div class="empty-state">
+              <i class="fas fa-file-medical-alt"></i>
+              <p>暂无服务记录</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-profile" class="tab-content">
+        <div class="page-header">
+          <h2><i class="fas fa-user-cog"></i> 个人中心</h2>
+          <p>管理您的个人信息</p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>个人信息</h3>
+          </div>
+          <form id="profile-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label>用户名</label>
+                <input type="text" id="profile-username" disabled>
+              </div>
+              <div class="form-group">
+                <label>角色</label>
+                <input type="text" id="profile-role" disabled>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>姓名</label>
+                <input type="text" id="profile-name" placeholder="请输入姓名">
+              </div>
+              <div class="form-group">
+                <label>手机号</label>
+                <input type="tel" id="profile-phone" placeholder="请输入手机号">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>邮箱</label>
+              <input type="email" id="profile-email" placeholder="请输入邮箱">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>科室</label>
+                <input type="text" id="profile-department" placeholder="请输入所在科室">
+              </div>
+              <div class="form-group">
+                <label>职称</label>
+                <input type="text" id="profile-title" placeholder="请输入职称">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>执业证号</label>
+                <input type="text" id="profile-license-number" placeholder="请输入执业证号">
+              </div>
+              <div class="form-group">
+                <label>专长</label>
+                <input type="text" id="profile-specialty" placeholder="请输入专业专长">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">
+              <i class="fas fa-save"></i> 保存修改
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>修改密码</h3>
+          </div>
+          <form id="password-form">
+            <div class="form-group">
+              <label>当前密码</label>
+              <input type="password" id="current-password" placeholder="请输入当前密码" required>
+            </div>
+            <div class="form-group">
+              <label>新密码</label>
+              <input type="password" id="new-password" placeholder="请输入新密码（至少6位）" required>
+            </div>
+            <div class="form-group">
+              <label>确认新密码</label>
+              <input type="password" id="confirm-new-password" placeholder="请再次输入新密码" required>
+            </div>
+            <button type="submit" class="btn btn-warning">
+              <i class="fas fa-key"></i> 修改密码
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="record-detail-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>服务记录详情</h3>
+        <button class="modal-close" data-modal="record-detail-modal">&times;</button>
+      </div>
+      <div class="modal-body" id="record-detail-content">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-modal="record-detail-modal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    let recordsData = [];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initDashboard();
+      initTabs();
+      initModals();
+      loadAllData();
+      initForms();
+    });
+
+    function initTabs() {
+      document.querySelectorAll('.nav-link[data-tab]').forEach(link => {
+        link.addEventListener('click', (e) => {
+          e.preventDefault();
+          const tab = link.dataset.tab;
+          
+          document.querySelectorAll('.nav-link[data-tab]').forEach(l => l.classList.remove('active'));
+          link.classList.add('active');
+          
+          document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+          document.getElementById(`tab-${tab}`).classList.add('active');
+          
+          loadTabData(tab);
+        });
+      });
+    }
+
+    function loadTabData(tab) {
+      switch (tab) {
+        case 'dashboard':
+          loadDashboardStats();
+          loadRecentRecords();
+          break;
+        case 'records':
+          loadServiceRecords();
+          break;
+        case 'profile':
+          loadProfile();
+          break;
+      }
+    }
+
+    function loadAllData() {
+      loadDashboardStats();
+      loadRecentRecords();
+    }
+
+    async function loadDashboardStats() {
+      try {
+        const response = await serviceRecordsApi.getAll();
+        const records = response.data || [];
+        
+        document.getElementById('stat-total-records').textContent = records.length;
+      } catch (error) {
+        console.error('加载统计数据失败:', error);
+      }
+    }
+
+    async function loadRecentRecords() {
+      try {
+        const response = await serviceRecordsApi.getAll();
+        const records = response.data || [];
+        recordsData = records;
+        
+        renderRecentRecords(records.slice(0, 10));
+      } catch (error) {
+        console.error('加载最近服务记录失败:', error);
+      }
+    }
+
+    function renderRecentRecords(records) {
+      const container = document.getElementById('recent-records-list');
+      
+      if (!records || records.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <i class="fas fa-file-medical-alt"></i>
+            <p>暂无服务记录</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = records.map(record => `
+        <div class="list-group-item">
+          <div class="item-info">
+            <div class="item-title">
+              <i class="fas fa-file-medical" style="color: #667eea; margin-right: 8px;"></i>
+              ${record.elder_name || '未命名老人'}
+            </div>
+            <div class="item-meta">
+              <span><i class="fas fa-calendar"></i> ${formatDate(record.service_date)}</span>
+              ${record.health_status ? `<span><i class="fas fa-heartbeat"></i> ${record.health_status.substring(0, 20)}${record.health_status.length > 20 ? '...' : ''}</span>` : ''}
+            </div>
+          </div>
+          <div class="item-actions">
+            <button class="btn btn-secondary btn-sm" onclick="viewRecordDetail(${record.id})">
+              <i class="fas fa-eye"></i> 详情
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function loadServiceRecords() {
+      try {
+        const response = await serviceRecordsApi.getAll();
+        recordsData = response.data || [];
+        renderServiceRecords(recordsData);
+      } catch (error) {
+        console.error('加载服务记录失败:', error);
+        showToast('加载服务记录失败', 'error');
+      }
+    }
+
+    function renderServiceRecords(records) {
+      const container = document.getElementById('service-records-list');
+      
+      if (!records || records.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <i class="fas fa-file-medical-alt"></i>
+            <p>暂无服务记录</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = records.map(record => `
+        <div class="list-group-item">
+          <div class="item-info">
+            <div class="item-title">
+              <i class="fas fa-file-medical" style="color: #667eea; margin-right: 8px;"></i>
+              ${record.elder_name || '未命名老人'}
+            </div>
+            <div class="item-meta">
+              <span><i class="fas fa-calendar"></i> ${formatDate(record.service_date)}</span>
+              ${record.caregiver_name ? `<span><i class="fas fa-user-nurse"></i> ${record.caregiver_name}</span>` : ''}
+              ${record.health_status ? `<span><i class="fas fa-heartbeat"></i> ${record.health_status.substring(0, 20)}${record.health_status.length > 20 ? '...' : ''}</span>` : ''}
+            </div>
+          </div>
+          <div class="item-actions">
+            <button class="btn btn-secondary btn-sm" onclick="viewRecordDetail(${record.id})">
+              <i class="fas fa-eye"></i> 详情
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function viewRecordDetail(id) {
+      try {
+        const response = await serviceRecordsApi.getById(id);
+        const record = response.data;
+        
+        const content = document.getElementById('record-detail-content');
+        content.innerHTML = `
+          <div class="detail-section">
+            <h4>基本信息</h4>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <span class="label">老人姓名</span>
+                <span class="value">${record.elder_name || '-'}</span>
+              </div>
+              <div class="detail-item">
+                <span class="label">服务日期</span>
+                <span class="value">${formatDate(record.service_date)}</span>
+              </div>
+              <div class="detail-item">
+                <span class="label">开始时间</span>
+                <span class="value">${record.start_time || '-'}</span>
+              </div>
+              <div class="detail-item">
+                <span class="label">结束时间</span>
+                <span class="value">${record.end_time || '-'}</span>
+              </div>
+            </div>
+          </div>
+          <div class="detail-section">
+            <h4>护工信息</h4>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <span class="label">护工姓名</span>
+                <span class="value">${record.caregiver_name || '-'}</span>
+              </div>
+              <div class="detail-item">
+                <span class="label">联系电话</span>
+                <span class="value">${record.caregiver_phone || '-'}</span>
+              </div>
+            </div>
+          </div>
+          <div class="detail-section">
+            <h4>健康状况</h4>
+            <div class="detail-grid">
+              ${record.blood_pressure ? `
+              <div class="detail-item">
+                <span class="label">血压</span>
+                <span class="value">${record.blood_pressure}</span>
+              </div>
+              ` : ''}
+              ${record.heart_rate ? `
+              <div class="detail-item">
+                <span class="label">心率</span>
+                <span class="value">${record.heart_rate} 次/分</span>
+              </div>
+              ` : ''}
+              ${record.temperature ? `
+              <div class="detail-item">
+                <span class="label">体温</span>
+                <span class="value">${record.temperature}°C</span>
+              </div>
+              ` : ''}
+              ${record.mood ? `
+              <div class="detail-item">
+                <span class="label">精神状态</span>
+                <span class="value">${record.mood}</span>
+              </div>
+              ` : ''}
+            </div>
+            ${record.health_status ? `
+            <div class="detail-item" style="margin-top: 15px;">
+              <span class="label">健康状况描述</span>
+              <span class="value">${record.health_status}</span>
+            </div>
+            ` : ''}
+          </div>
+          ${record.service_details ? `
+          <div class="detail-section">
+            <h4>服务详情</h4>
+            <p style="color: #666;">${record.service_details}</p>
+          </div>
+          ` : ''}
+          ${record.medication ? `
+          <div class="detail-section">
+            <h4>用药情况</h4>
+            <p style="color: #666;">${record.medication}</p>
+          </div>
+          ` : ''}
+          ${record.notes ? `
+          <div class="detail-section">
+            <h4>备注</h4>
+            <p style="color: #666;">${record.notes}</p>
+          </div>
+          ` : ''}
+        `;
+        
+        document.getElementById('record-detail-modal').classList.add('active');
+      } catch (error) {
+        console.error('获取服务记录详情失败:', error);
+        showToast('获取服务记录详情失败', 'error');
+      }
+    }
+
+    function loadProfile() {
+      const user = getUser();
+      if (!user) return;
+
+      const roleNames = {
+        'family': '家属',
+        'caregiver': '护工',
+        'medical': '医护人员'
+      };
+
+      document.getElementById('profile-username').value = user.username || '';
+      document.getElementById('profile-role').value = roleNames[user.role] || user.role;
+      document.getElementById('profile-name').value = user.name || '';
+      document.getElementById('profile-phone').value = user.phone || '';
+      document.getElementById('profile-email').value = user.email || '';
+      document.getElementById('profile-department').value = user.department || '';
+      document.getElementById('profile-title').value = user.title || '';
+      document.getElementById('profile-license-number').value = user.license_number || '';
+      document.getElementById('profile-specialty').value = user.specialty || '';
+    }
+
+    function initModals() {
+      document.querySelectorAll('.modal-close, [data-modal]').forEach(el => {
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          const modalId = el.dataset.modal || el.closest('.modal').id;
+          document.getElementById(modalId).classList.remove('active');
+        });
+      });
+
+      document.querySelectorAll('.modal').forEach(modal => {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) {
+            modal.classList.remove('active');
+          }
+        });
+      });
+    }
+
+    function initForms() {
+      const profileForm = document.getElementById('profile-form');
+      if (profileForm) {
+        profileForm.addEventListener('submit', updateProfile);
+      }
+
+      const passwordForm = document.getElementById('password-form');
+      if (passwordForm) {
+        passwordForm.addEventListener('submit', changePassword);
+      }
+    }
+
+    async function updateProfile(e) {
+      e.preventDefault();
+
+      const profileData = {
+        name: document.getElementById('profile-name').value.trim() || null,
+        phone: document.getElementById('profile-phone').value.trim() || null,
+        email: document.getElementById('profile-email').value.trim() || null,
+        department: document.getElementById('profile-department').value.trim() || null,
+        title: document.getElementById('profile-title').value.trim() || null,
+        license_number: document.getElementById('profile-license-number').value.trim() || null,
+        specialty: document.getElementById('profile-specialty').value.trim() || null
+      };
+
+      try {
+        const response = await authApi.updateProfile(profileData);
+        if (response.success) {
+          const user = getUser();
+          const updatedUser = { ...user, ...profileData };
+          setUser(updatedUser);
+          
+          showToast('个人信息已更新', 'success');
+          updateUserInfo();
+        }
+      } catch (error) {
+        console.error('更新个人信息失败:', error);
+        showToast(error.message || '更新失败', 'error');
+      }
+    }
+
+    async function changePassword(e) {
+      e.preventDefault();
+
+      const currentPassword = document.getElementById('current-password').value;
+      const newPassword = document.getElementById('new-password').value;
+      const confirmNewPassword = document.getElementById('confirm-new-password').value;
+
+      if (!currentPassword || !newPassword || !confirmNewPassword) {
+        showToast('请填写所有密码字段', 'error');
+        return;
+      }
+
+      if (newPassword !== confirmNewPassword) {
+        showToast('两次输入的新密码不一致', 'error');
+        return;
+      }
+
+      if (newPassword.length < 6) {
+        showToast('新密码长度至少为6位', 'error');
+        return;
+      }
+
+      try {
+        const response = await authApi.changePassword(currentPassword, newPassword);
+        if (response.success) {
+          showToast('密码修改成功', 'success');
+          document.getElementById('password-form').reset();
+        }
+      } catch (error) {
+        console.error('修改密码失败:', error);
+        showToast(error.message || '修改密码失败', 'error');
+      }
+    }
+  </script>
+</body>
+</html>
