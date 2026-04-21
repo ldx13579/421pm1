@@ -1,5 +1,371 @@
 let currentRole = 'family';
 
+const Validators = {
+  username: function(value) {
+    if (!value || value.trim() === '') {
+      return { valid: false, message: '用户名不能为空' };
+    }
+    if (value.length < 2) {
+      return { valid: false, message: '用户名长度不能少于2个字符' };
+    }
+    if (value.length > 20) {
+      return { valid: false, message: '用户名长度不能超过20个字符' };
+    }
+    if (!/^[a-zA-Z0-9_\u4e00-\u9fa5]+$/.test(value)) {
+      return { valid: false, message: '用户名只能包含字母、数字、下划线和中文' };
+    }
+    return { valid: true };
+  },
+
+  password: function(value) {
+    if (!value || value === '') {
+      return { valid: false, message: '密码不能为空' };
+    }
+    if (value.length < 6) {
+      return { valid: false, message: '密码长度不能少于6个字符' };
+    }
+    if (value.length > 50) {
+      return { valid: false, message: '密码长度不能超过50个字符' };
+    }
+    return { valid: true };
+  },
+
+  passwordStrength: function(value) {
+    let score = 0;
+    if (!value) return { score: 0, level: 'weak', message: '请输入密码' };
+    
+    if (value.length >= 6) score += 1;
+    if (value.length >= 8) score += 1;
+    if (value.length >= 12) score += 1;
+    if (/[a-z]/.test(value)) score += 1;
+    if (/[A-Z]/.test(value)) score += 1;
+    if (/[0-9]/.test(value)) score += 1;
+    if (/[^a-zA-Z0-9]/.test(value)) score += 1;
+
+    let level, message;
+    if (score <= 2) {
+      level = 'weak';
+      message = '密码强度较弱，建议增加长度和复杂度';
+    } else if (score <= 4) {
+      level = 'medium';
+      message = '密码强度一般，建议增加特殊字符';
+    } else {
+      level = 'strong';
+      message = '密码强度良好';
+    }
+
+    return { score, level, message };
+  },
+
+  name: function(value, fieldName = '姓名') {
+    if (!value || value.trim() === '') {
+      return { valid: false, message: fieldName + '不能为空' };
+    }
+    if (value.length > 50) {
+      return { valid: false, message: fieldName + '长度不能超过50个字符' };
+    }
+    return { valid: true };
+  },
+
+  phone: function(value, required = false) {
+    if (!value || value.trim() === '') {
+      if (required) {
+        return { valid: false, message: '手机号不能为空' };
+      }
+      return { valid: true };
+    }
+    if (!/^1[3-9]\d{9}$/.test(value)) {
+      return { valid: false, message: '请输入正确的手机号格式' };
+    }
+    return { valid: true };
+  },
+
+  email: function(value, required = false) {
+    if (!value || value.trim() === '') {
+      if (required) {
+        return { valid: false, message: '邮箱不能为空' };
+      }
+      return { valid: true };
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      return { valid: false, message: '请输入正确的邮箱格式' };
+    }
+    if (value.length > 100) {
+      return { valid: false, message: '邮箱长度不能超过100个字符' };
+    }
+    return { valid: true };
+  },
+
+  idCard: function(value, required = false) {
+    if (!value || value.trim() === '') {
+      if (required) {
+        return { valid: false, message: '身份证号不能为空' };
+      }
+      return { valid: true };
+    }
+    if (!/^[1-9]\d{5}(18|19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{3}[\dXx]$/.test(value)) {
+      return { valid: false, message: '请输入正确的身份证号格式' };
+    }
+    return { valid: true };
+  },
+
+  age: function(value, required = false) {
+    if (!value || value === '') {
+      if (required) {
+        return { valid: false, message: '年龄不能为空' };
+      }
+      return { valid: true };
+    }
+    const num = parseInt(value);
+    if (isNaN(num)) {
+      return { valid: false, message: '年龄必须是数字' };
+    }
+    if (num < 0 || num > 150) {
+      return { valid: false, message: '年龄必须在0-150岁之间' };
+    }
+    return { valid: true };
+  },
+
+  number: function(value, min = null, max = null, fieldName = '数值', required = false) {
+    if (!value || value === '') {
+      if (required) {
+        return { valid: false, message: fieldName + '不能为空' };
+      }
+      return { valid: true };
+    }
+    const num = parseFloat(value);
+    if (isNaN(num)) {
+      return { valid: false, message: fieldName + '必须是数字' };
+    }
+    if (min !== null && num < min) {
+      return { valid: false, message: fieldName + '不能小于' + min };
+    }
+    if (max !== null && num > max) {
+      return { valid: false, message: fieldName + '不能大于' + max };
+    }
+    return { valid: true };
+  },
+
+  date: function(value, required = false) {
+    if (!value || value === '') {
+      if (required) {
+        return { valid: false, message: '日期不能为空' };
+      }
+      return { valid: true };
+    }
+    const date = new Date(value);
+    if (isNaN(date.getTime())) {
+      return { valid: false, message: '请输入正确的日期格式' };
+    }
+    return { valid: true };
+  },
+
+  futureDate: function(value, required = false) {
+    const dateResult = this.date(value, required);
+    if (!dateResult.valid) return dateResult;
+    
+    if (!value || value === '') return { valid: true };
+    
+    const selectedDate = new Date(value);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    selectedDate.setHours(0, 0, 0, 0);
+    
+    if (selectedDate < today) {
+      return { valid: false, message: '不能选择过去的日期' };
+    }
+    return { valid: true };
+  },
+
+  time: function(dateValue, timeValue, required = false) {
+    if (!timeValue || timeValue === '') {
+      if (required) {
+        return { valid: false, message: '时间不能为空' };
+      }
+      return { valid: true };
+    }
+    
+    if (!dateValue || dateValue === '') {
+      return { valid: true };
+    }
+    
+    const selectedDate = new Date(dateValue);
+    const today = new Date();
+    selectedDate.setHours(0, 0, 0, 0);
+    today.setHours(0, 0, 0, 0);
+    
+    if (selectedDate.getTime() === today.getTime()) {
+      const [hours, minutes] = timeValue.split(':').map(Number);
+      const now = new Date();
+      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+      const selectedMinutes = hours * 60 + minutes;
+      
+      if (selectedMinutes <= currentMinutes) {
+        return { valid: false, message: '不能选择过去的时间' };
+      }
+    }
+    
+    return { valid: true };
+  },
+
+  text: function(value, maxLength = 500, fieldName = '内容', required = false) {
+    if (!value || value.trim() === '') {
+      if (required) {
+        return { valid: false, message: fieldName + '不能为空' };
+      }
+      return { valid: true };
+    }
+    if (value.length > maxLength) {
+      return { valid: false, message: fieldName + '长度不能超过' + maxLength + '个字符' };
+    }
+    return { valid: true };
+  },
+
+  select: function(value, fieldName = '选择项') {
+    if (!value || value === '') {
+      return { valid: false, message: '请选择' + fieldName };
+    }
+    return { valid: true };
+  }
+};
+
+function validateField(field, rules) {
+  const value = field.value;
+  let result = { valid: true };
+  
+  for (const rule of rules) {
+    const validator = Validators[rule.type];
+    if (validator) {
+      const params = rule.params || [];
+      result = validator(value, ...params);
+      if (!result.valid) {
+        showFieldError(field, result.message);
+        return result;
+      }
+    }
+  }
+  
+  clearFieldError(field);
+  return result;
+}
+
+function showFieldError(field, message) {
+  clearFieldError(field);
+  
+  field.style.borderColor = '#ff416c';
+  
+  const errorDiv = document.createElement('div');
+  errorDiv.className = 'field-error';
+  errorDiv.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${message}`;
+  errorDiv.style.cssText = `
+    color: #ff416c;
+    font-size: 12px;
+    margin-top: 5px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  `;
+  
+  const formGroup = field.closest('.form-group');
+  if (formGroup) {
+    formGroup.appendChild(errorDiv);
+  }
+  
+  field.classList.add('field-error-input');
+  
+  field.addEventListener('input', function onInput() {
+    clearFieldError(field);
+    field.removeEventListener('input', onInput);
+  }, { once: true });
+}
+
+function clearFieldError(field) {
+  field.style.borderColor = '';
+  field.classList.remove('field-error-input');
+  
+  const formGroup = field.closest('.form-group');
+  if (formGroup) {
+    const existingErrors = formGroup.querySelectorAll('.field-error');
+    existingErrors.forEach(err => err.remove());
+  }
+}
+
+function validateForm(formElement, fieldRules) {
+  let isValid = true;
+  
+  for (const [fieldId, rules] of Object.entries(fieldRules)) {
+    const field = formElement.querySelector(fieldId);
+    if (field) {
+      const result = validateField(field, rules);
+      if (!result.valid) {
+        isValid = false;
+      }
+    }
+  }
+  
+  return isValid;
+}
+
+function getTodayDateString() {
+  const today = new Date();
+  return today.toISOString().split('T')[0];
+}
+
+function getMinTimeForToday() {
+  const now = new Date();
+  const hours = now.getHours();
+  const minutes = now.getMinutes() + 1;
+  
+  if (minutes >= 60) {
+    return (hours + 1).toString().padStart(2, '0') + ':00';
+  }
+  
+  return hours.toString().padStart(2, '0') + ':' + minutes.toString().padStart(2, '0');
+}
+
+function restrictFutureDates(dateInputs, timeInputs = []) {
+  const today = getTodayDateString();
+  
+  let dates = dateInputs || [
+    document.getElementById('appointment-date'),
+    document.getElementById('record-service-date')
+  ];
+  let times = timeInputs || [
+    document.getElementById('appointment-time'),
+    document.getElementById('record-start-time'),
+    document.getElementById('record-end-time')
+  ];
+  
+  dates = dates.filter(d => d !== null);
+  times = times.filter(t => t !== null);
+  
+  dates.forEach(dateInput => {
+    if (dateInput) {
+      dateInput.min = today;
+      dateInput.value = today;
+      
+      dateInput.addEventListener('change', function() {
+        const selectedDate = this.value;
+        times.forEach(timeInput => {
+          if (timeInput && selectedDate === today) {
+            timeInput.min = getMinTimeForToday();
+          } else if (timeInput) {
+            timeInput.min = '';
+          }
+        });
+      });
+    }
+  });
+  
+  const appointmentDate = document.getElementById('appointment-date');
+  const appointmentTime = document.getElementById('appointment-time');
+  if (appointmentDate && appointmentTime) {
+    if (appointmentDate.value === today) {
+      appointmentTime.min = getMinTimeForToday();
+    }
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initRoleSelector();
   initLoginForm();
@@ -63,13 +429,17 @@ function initLoginForm() {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     
-    const username = document.getElementById('login-username').value.trim();
-    const password = document.getElementById('login-password').value;
+    const fieldRules = {
+      '#login-username': [{ type: 'username' }],
+      '#login-password': [{ type: 'password' }]
+    };
 
-    if (!username || !password) {
-      showToast('请输入用户名和密码', 'error');
+    if (!validateForm(form, fieldRules)) {
       return;
     }
+    
+    const username = document.getElementById('login-username').value.trim();
+    const password = document.getElementById('login-password').value;
 
     try {
       const response = await authApi.login(username, password);
@@ -97,6 +467,18 @@ function initRegisterForm() {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     
+    const fieldRules = {
+      '#register-username': [{ type: 'username' }],
+      '#register-name': [{ type: 'name', params: ['姓名'] }],
+      '#register-phone': [{ type: 'phone', params: [false] }],
+      '#register-email': [{ type: 'email', params: [false] }],
+      '#register-password': [{ type: 'password' }]
+    };
+
+    if (!validateForm(form, fieldRules)) {
+      return;
+    }
+    
     const username = document.getElementById('register-username').value.trim();
     const name = document.getElementById('register-name').value.trim();
     const phone = document.getElementById('register-phone').value.trim();
@@ -104,19 +486,17 @@ function initRegisterForm() {
     const password = document.getElementById('register-password').value;
     const confirmPassword = document.getElementById('register-confirm-password').value;
 
-    if (!username || !name || !password || !confirmPassword) {
-      showToast('请填写所有必填项', 'error');
-      return;
-    }
-
+    const passwordField = document.getElementById('register-password');
+    const confirmField = document.getElementById('register-confirm-password');
+    
     if (password !== confirmPassword) {
-      showToast('两次输入的密码不一致', 'error');
+      showFieldError(confirmField, '两次输入的密码不一致');
       return;
     }
 
-    if (password.length < 6) {
-      showToast('密码长度至少为6位', 'error');
-      return;
+    const strengthResult = Validators.passwordStrength(password);
+    if (strengthResult.level === 'weak') {
+      showToast(strengthResult.message, 'warning');
     }
 
     try {
@@ -142,6 +522,44 @@ function initRegisterForm() {
       showToast(error.message || '注册失败，请重试', 'error');
     }
   });
+
+  const passwordField = document.getElementById('register-password');
+  if (passwordField) {
+    passwordField.addEventListener('input', function() {
+      const strengthResult = Validators.passwordStrength(this.value);
+      let existingHint = this.parentElement.querySelector('.password-strength-hint');
+      if (!existingHint) {
+        existingHint = document.createElement('div');
+        existingHint.className = 'password-strength-hint';
+        existingHint.style.cssText = `
+          font-size: 12px;
+          margin-top: 5px;
+          display: flex;
+          align-items: center;
+          gap: 5px;
+        `;
+        this.parentElement.appendChild(existingHint);
+      }
+      
+      let color, icon;
+      switch (strengthResult.level) {
+        case 'strong':
+          color = '#11998e';
+          icon = 'fa-check-circle';
+          break;
+        case 'medium':
+          color = '#f093fb';
+          icon = 'fa-exclamation-circle';
+          break;
+        default:
+          color = '#ff416c';
+          icon = 'fa-times-circle';
+      }
+      
+      existingHint.style.color = color;
+      existingHint.innerHTML = `<i class="fas ${icon}"></i> ${strengthResult.message}`;
+    });
+  }
 }
 
 function redirectToDashboard() {

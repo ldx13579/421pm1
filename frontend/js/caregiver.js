@@ -635,11 +635,78 @@ async function saveServiceRecord() {
   const recordId = document.getElementById('record-id').value;
   const appointmentId = document.getElementById('record-appointment-id').value;
   const elderId = document.getElementById('record-elder-id').value;
-  const serviceDate = document.getElementById('record-service-date').value;
-  const serviceDetails = document.getElementById('record-service-details').value.trim();
+  
+  const serviceDateField = document.getElementById('record-service-date');
+  const startTimeField = document.getElementById('record-start-time');
+  const endTimeField = document.getElementById('record-end-time');
+  const bloodPressureField = document.getElementById('record-blood-pressure');
+  const heartRateField = document.getElementById('record-heart-rate');
+  const temperatureField = document.getElementById('record-temperature');
+  const serviceDetailsField = document.getElementById('record-service-details');
 
-  if (!serviceDate || !serviceDetails) {
-    showToast('请填写服务日期和服务详情', 'error');
+  const serviceDate = serviceDateField.value;
+  const startTime = startTimeField.value;
+  const endTime = endTimeField.value;
+  const bloodPressure = bloodPressureField.value.trim();
+  const heartRate = heartRateField.value;
+  const temperature = temperatureField.value;
+  const serviceDetails = serviceDetailsField.value.trim();
+
+  let isValid = true;
+
+  if (!Validators.date(serviceDate)) {
+    showFieldError(serviceDateField, '请选择有效的服务日期');
+    isValid = false;
+  } else {
+    clearFieldError(serviceDateField);
+  }
+
+  if (startTime && !Validators.time(startTime)) {
+    showFieldError(startTimeField, '请输入有效的开始时间');
+    isValid = false;
+  } else {
+    clearFieldError(startTimeField);
+  }
+
+  if (endTime && !Validators.time(endTime)) {
+    showFieldError(endTimeField, '请输入有效的结束时间');
+    isValid = false;
+  } else {
+    clearFieldError(endTimeField);
+  }
+
+  if (startTime && endTime) {
+    const [startH, startM] = startTime.split(':').map(Number);
+    const [endH, endM] = endTime.split(':').map(Number);
+    if (startH > endH || (startH === endH && startM >= endM)) {
+      showFieldError(endTimeField, '结束时间必须晚于开始时间');
+      isValid = false;
+    }
+  }
+
+  if (heartRate && !Validators.number(heartRate, 30, 220)) {
+    showFieldError(heartRateField, '心率应在30-220次/分之间');
+    isValid = false;
+  } else {
+    clearFieldError(heartRateField);
+  }
+
+  if (temperature && !Validators.number(temperature, 35, 42)) {
+    showFieldError(temperatureField, '体温应在35-42°C之间');
+    isValid = false;
+  } else {
+    clearFieldError(temperatureField);
+  }
+
+  if (!Validators.text(serviceDetails, 1, 5000)) {
+    showFieldError(serviceDetailsField, '请输入服务详情（1-5000个字符）');
+    isValid = false;
+  } else {
+    clearFieldError(serviceDetailsField);
+  }
+
+  if (!isValid) {
+    showToast('请检查表单中的错误', 'error');
     return;
   }
 
@@ -647,11 +714,11 @@ async function saveServiceRecord() {
     appointment_id: appointmentId ? parseInt(appointmentId) : null,
     elder_id: parseInt(elderId),
     service_date: serviceDate,
-    start_time: document.getElementById('record-start-time').value || null,
-    end_time: document.getElementById('record-end-time').value || null,
-    blood_pressure: document.getElementById('record-blood-pressure').value.trim() || null,
-    heart_rate: document.getElementById('record-heart-rate').value ? parseInt(document.getElementById('record-heart-rate').value) : null,
-    temperature: document.getElementById('record-temperature').value ? parseFloat(document.getElementById('record-temperature').value) : null,
+    start_time: startTime || null,
+    end_time: endTime || null,
+    blood_pressure: bloodPressure || null,
+    heart_rate: heartRate ? parseInt(heartRate) : null,
+    temperature: temperature ? parseFloat(temperature) : null,
     mood: document.getElementById('record-mood').value || null,
     health_status: document.getElementById('record-health-status').value.trim() || null,
     medication: document.getElementById('record-medication').value.trim() || null,
@@ -682,12 +749,56 @@ async function saveServiceRecord() {
 async function updateProfile(e) {
   e.preventDefault();
 
+  const nameField = document.getElementById('profile-name');
+  const phoneField = document.getElementById('profile-phone');
+  const emailField = document.getElementById('profile-email');
+  const experienceField = document.getElementById('profile-experience');
+
+  const name = nameField.value.trim();
+  const phone = phoneField.value.trim();
+  const email = emailField.value.trim();
+  const experience = experienceField.value;
+
+  let isValid = true;
+
+  if (name && !Validators.name(name)) {
+    showFieldError(nameField, '姓名格式不正确（1-50个字符）');
+    isValid = false;
+  } else {
+    clearFieldError(nameField);
+  }
+
+  if (phone && !Validators.phone(phone)) {
+    showFieldError(phoneField, '请输入有效的11位手机号');
+    isValid = false;
+  } else {
+    clearFieldError(phoneField);
+  }
+
+  if (email && !Validators.email(email)) {
+    showFieldError(emailField, '请输入有效的邮箱地址');
+    isValid = false;
+  } else {
+    clearFieldError(emailField);
+  }
+
+  if (experience && !Validators.number(experience, 0, 100)) {
+    showFieldError(experienceField, '工作年限应在0-100年之间');
+    isValid = false;  } else {
+    clearFieldError(experienceField);
+  }
+
+  if (!isValid) {
+    showToast('请检查表单中的错误', 'error');
+    return;
+  }
+
   const profileData = {
-    name: document.getElementById('profile-name').value.trim() || null,
-    phone: document.getElementById('profile-phone').value.trim() || null,
-    email: document.getElementById('profile-email').value.trim() || null,
+    name: name || null,
+    phone: phone || null,
+    email: email || null,
     certification: document.getElementById('profile-certification').value.trim() || null,
-    experience: document.getElementById('profile-experience').value ? parseInt(document.getElementById('profile-experience').value) : null,
+    experience: experience ? parseInt(experience) : null,
     skills: document.getElementById('profile-skills').value.trim() || null,
     bio: document.getElementById('profile-bio').value.trim() || null
   };
@@ -711,22 +822,43 @@ async function updateProfile(e) {
 async function changePassword(e) {
   e.preventDefault();
 
-  const currentPassword = document.getElementById('current-password').value;
-  const newPassword = document.getElementById('new-password').value;
-  const confirmNewPassword = document.getElementById('confirm-new-password').value;
+  const currentPasswordField = document.getElementById('current-password');
+  const newPasswordField = document.getElementById('new-password');
+  const confirmNewPasswordField = document.getElementById('confirm-new-password');
 
-  if (!currentPassword || !newPassword || !confirmNewPassword) {
-    showToast('请填写所有密码字段', 'error');
-    return;
+  const currentPassword = currentPasswordField.value;
+  const newPassword = newPasswordField.value;
+  const confirmNewPassword = confirmNewPasswordField.value;
+
+  let isValid = true;
+
+  if (!Validators.password(currentPassword)) {
+    showFieldError(currentPasswordField, '请输入当前密码（至少6位）');
+    isValid = false;
+  } else {
+    clearFieldError(currentPasswordField);
+  }
+
+  if (!Validators.password(newPassword)) {
+    showFieldError(newPasswordField, '新密码长度至少为6位');
+    isValid = false;
+  } else {
+    clearFieldError(newPasswordField);
+    const strengthResult = Validators.passwordStrength(newPassword);
+    if (strengthResult.level === 'weak') {
+      showToast(strengthResult.message, 'warning');
+    }
   }
 
   if (newPassword !== confirmNewPassword) {
-    showToast('两次输入的新密码不一致', 'error');
-    return;
+    showFieldError(confirmNewPasswordField, '两次输入的新密码不一致');
+    isValid = false;
+  } else {
+    clearFieldError(confirmNewPasswordField);
   }
 
-  if (newPassword.length < 6) {
-    showToast('新密码长度至少为6位', 'error');
+  if (!isValid) {
+    showToast('请检查表单中的错误', 'error');
     return;
   }
 
