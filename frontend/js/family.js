@@ -1671,6 +1671,25 @@ async function handleConfirmMedication(button) {
     return;
   }
   
+  const checkData = {
+    reminder_id: reminderId,
+    scheduled_date: date,
+    scheduled_time: time
+  };
+  
+  const canExecute = OperationGuard.canExecute('medication:confirm', checkData);
+  if (!canExecute.allowed) {
+    let message = canExecute.message;
+    if (canExecute.reason === 'cooldown') {
+      const remainingSec = Math.ceil(canExecute.remainingMs / 1000);
+      message = `操作冷却中，请等待 ${remainingSec} 秒后再试`;
+    } else if (canExecute.reason === 'locked') {
+      message = '操作正在执行中，请稍候';
+    }
+    showToast(message, 'warning');
+    return;
+  }
+  
   if (button.dataset.confirming === 'true') {
     return;
   }
@@ -1731,13 +1750,35 @@ async function handleConfirmMedication(button) {
     
     let errorMessage = '确认失败';
     let errorType = 'error';
+    let shouldRestoreButton = true;
     
-    if (error.response) {
+    if (error.reason) {
+      switch (error.reason) {
+        case 'locked':
+          errorMessage = '操作正在执行中，请稍候';
+          errorType = 'warning';
+          break;
+        case 'cooldown':
+          const remainingSec = Math.ceil(error.remainingMs / 1000);
+          errorMessage = `操作冷却中，请等待 ${remainingSec} 秒后再试`;
+          errorType = 'warning';
+          break;
+        case 'too_frequent':
+        case 'hourly_limit':
+          errorMessage = error.message;
+          errorType = 'warning';
+          break;
+        default:
+          errorMessage = error.message;
+      }
+    }
+    else if (error.response) {
       const errorData = error.response;
       
       if (errorData.error_code === 'ALREADY_CONFIRMED') {
         errorMessage = errorData.message || '该服药记录已确认';
         errorType = 'warning';
+        shouldRestoreButton = false;
         
         const itemKey = `${reminderId}-${date}-${time.replace(':', '-')}`;
         const itemElement = document.getElementById(`medication-item-${itemKey}`);
@@ -1754,12 +1795,21 @@ async function handleConfirmMedication(button) {
         errorMessage = errorData.message;
       }
     }
+    else if (error.message) {
+      errorMessage = error.message;
+    }
     
     showToast(errorMessage, errorType);
     
-    button.innerHTML = originalHtml;
-    button.disabled = false;
-    button.dataset.confirming = 'false';
+    if (shouldRestoreButton) {
+      button.innerHTML = originalHtml;
+      button.disabled = false;
+      button.dataset.confirming = 'false';
+    } else {
+      button.innerHTML = originalHtml;
+      button.disabled = true;
+      button.dataset.confirming = 'false';
+    }
   }
 }
 

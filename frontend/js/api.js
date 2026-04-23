@@ -1,5 +1,209 @@
 const API_BASE_URL = 'http://localhost:3000/api';
 
+const OperationGuard = {
+  operationLocks: new Map(),
+  cooldownTimers: new Map(),
+  operationHistory: new Map(),
+  
+  defaultConfig: {
+    cooldownMs: 3000,
+    maxPerMinute: 3,
+    maxPerHour: 10,
+    lockOnExecute: true
+  },
+  
+  operationConfigs: {
+    'medication:confirm': {
+      cooldownMs: 5000,
+      maxPerMinute: 2,
+      maxPerHour: 5
+    },
+    'medication:markMissed': {
+      cooldownMs: 10000,
+      maxPerMinute: 1,
+      maxPerHour: 3
+    },
+    'medication:create': {
+      cooldownMs: 2000,
+      maxPerMinute: 5,
+      maxPerHour: 20
+    }
+  },
+  
+  getConfig(operationType) {
+    return { ...this.defaultConfig, ...(this.operationConfigs[operationType] || {}) };
+  },
+  
+  generateLockKey(operationType, params = {}) {
+    const paramStr = Object.keys(params)
+      .sort()
+      .map(k => `${k}=${params[k]}`)
+      .join('|');
+    return `${operationType}:${paramStr}`;
+  },
+  
+  isLocked(lockKey) {
+    return this.operationLocks.has(lockKey);
+  },
+  
+  acquireLock(lockKey) {
+    if (this.operationLocks.has(lockKey)) {
+      return false;
+    }
+    this.operationLocks.set(lockKey, Date.now());
+    return true;
+  },
+  
+  releaseLock(lockKey) {
+    this.operationLocks.delete(lockKey);
+  },
+  
+  isInCooldown(lockKey, cooldownMs) {
+    const lastTime = this.cooldownTimers.get(lockKey);
+    if (!lastTime) return false;
+    return Date.now() - lastTime < cooldownMs;
+  },
+  
+  getRemainingCooldown(lockKey, cooldownMs) {
+    const lastTime = this.cooldownTimers.get(lockKey);
+    if (!lastTime) return 0;
+    const remaining = cooldownMs - (Date.now() - lastTime);
+    return Math.max(0, remaining);
+  },
+  
+  recordCooldown(lockKey) {
+    this.cooldownTimers.set(lockKey, Date.now());
+  },
+  
+  recordOperation(operationType) {
+    const now = Date.now();
+    if (!this.operationHistory.has(operationType)) {
+      this.operationHistory.set(operationType, []);
+    }
+    
+    const history = this.operationHistory.get(operationType);
+    history.push(now);
+    
+    const oneMinuteAgo = now - 60000;
+    const oneHourAgo = now - 3600000;
+    
+    const recentHistory = history.filter(t => t > oneHourAgo);
+    this.operationHistory.set(operationType, recentHistory);
+    
+    return {
+      countLastMinute: recentHistory.filter(t => t > oneMinuteAgo).length,
+      countLastHour: recentHistory.length
+    };
+  },
+  
+  checkFrequencyLimit(operationType, config) {
+    const history = this.operationHistory.get(operationType) || [];
+    const now = Date.now();
+    
+    const countLastMinute = history.filter(t => t > now - 60000).length;
+    const countLastHour = history.filter(t => t > now - 3600000).length;
+    
+    if (countLastMinute >= config.maxPerMinute) {
+      return { allowed: false, reason: 'too_frequent', message: `操作过于频繁，请等待${60 - Math.floor((now - (history[history.length - config.maxPerMinute] || now)) / 1000)}秒后再试` };
+    }
+    
+    if (countLastHour >= config.maxPerHour) {
+      return { allowed: false, reason: 'hourly_limit', message: '已达到每小时操作上限，请稍后再试' };
+    }
+    
+    return { allowed: true };
+  },
+  
+  canExecute(operationType, params = {}) {
+    const config = this.getConfig(operationType);
+    const lockKey = this.generateLockKey(operationType, params);
+    
+    if (this.isLocked(lockKey)) {
+      return { 
+        allowed: false, 
+        reason: 'locked', 
+        message: '操作正在执行中，请稍候' 
+      };
+    }
+    
+    if (this.isInCooldown(lockKey, config.cooldownMs)) {
+      const remaining = this.getRemainingCooldown(lockKey, config.cooldownMs);
+      return { 
+        allowed: false, 
+        reason: 'cooldown', 
+        message: `请等待${Math.ceil(remaining / 1000)}秒后再试`,
+        remainingMs: remaining
+      };
+    }
+    
+    const freqCheck = this.checkFrequencyLimit(operationType, config);
+    if (!freqCheck.allowed) {
+      return freqCheck;
+    }
+    
+    return { allowed: true, lockKey, config };
+  },
+  
+  beforeExecute(operationType, params = {}) {
+    const check = this.canExecute(operationType, params);
+    if (!check.allowed) {
+      const error = new Error(check.message);
+      error.reason = check.reason;
+      error.remainingMs = check.remainingMs;
+      throw error;
+    }
+    
+    if (check.config.lockOnExecute) {
+      this.acquireLock(check.lockKey);
+    }
+    
+    return check;
+  },
+  
+  afterExecute(operationType, params = {}, success = true) {
+    const lockKey = this.generateLockKey(operationType, params);
+    const config = this.getConfig(operationType);
+    
+    this.releaseLock(lockKey);
+    
+    if (success) {
+      this.recordCooldown(lockKey);
+      this.recordOperation(operationType);
+    }
+  },
+  
+  async executeGuarded(operationType, params, executor) {
+    let guardInfo = null;
+    try {
+      guardInfo = this.beforeExecute(operationType, params);
+      const result = await executor();
+      this.afterExecute(operationType, params, true);
+      return result;
+    } catch (error) {
+      if (guardInfo) {
+        this.afterExecute(operationType, params, false);
+      }
+      throw error;
+    }
+  },
+  
+  getStats() {
+    return {
+      activeLocks: this.operationLocks.size,
+      cooldownTimers: this.cooldownTimers.size,
+      operationsTracked: this.operationHistory.size
+    };
+  },
+  
+  clearAll() {
+    this.operationLocks.clear();
+    this.cooldownTimers.clear();
+    this.operationHistory.clear();
+  }
+};
+
+window.OperationGuard = OperationGuard;
+
 const getToken = () => {
   return localStorage.getItem('token');
 };
@@ -407,18 +611,70 @@ const medicationApi = {
     });
   },
 
-  confirmMedication: (data) => {
-    return apiRequest('/medication/confirm-medication', {
-      method: 'POST',
-      body: JSON.stringify(data)
+  confirmMedication: async (data) => {
+    const params = {
+      reminder_id: data.reminder_id,
+      scheduled_date: data.scheduled_date,
+      scheduled_time: data.scheduled_time
+    };
+    
+    return OperationGuard.executeGuarded('medication:confirm', params, async () => {
+      return apiRequest('/medication/confirm-medication', {
+        method: 'POST',
+        body: JSON.stringify(data)
+      });
     });
   },
 
-  markMissed: (recordId, notes) => {
-    return apiRequest('/medication/mark-missed', {
-      method: 'POST',
-      body: JSON.stringify({ record_id: recordId, notes })
+  markMissed: async (recordId, notes) => {
+    const params = { record_id: recordId };
+    
+    return OperationGuard.executeGuarded('medication:markMissed', params, async () => {
+      return apiRequest('/medication/mark-missed', {
+        method: 'POST',
+        body: JSON.stringify({ record_id: recordId, notes })
+      });
     });
+  },
+
+  create: async (data) => {
+    const params = { 
+      elder_id: data.elder_id, 
+      medication_name: data.medication_name 
+    };
+    
+    return OperationGuard.executeGuarded('medication:create', params, async () => {
+      return apiRequest('/medication', {
+        method: 'POST',
+        body: JSON.stringify(data)
+      });
+    });
+  },
+
+  canConfirm: (data) => {
+    const params = {
+      reminder_id: data.reminder_id,
+      scheduled_date: data.scheduled_date,
+      scheduled_time: data.scheduled_time
+    };
+    return OperationGuard.canExecute('medication:confirm', params);
+  },
+
+  getCooldownInfo: (data) => {
+    const params = {
+      reminder_id: data.reminder_id,
+      scheduled_date: data.scheduled_date,
+      scheduled_time: data.scheduled_time
+    };
+    const config = OperationGuard.getConfig('medication:confirm');
+    const lockKey = OperationGuard.generateLockKey('medication:confirm', params);
+    
+    return {
+      isLocked: OperationGuard.isLocked(lockKey),
+      isInCooldown: OperationGuard.isInCooldown(lockKey, config.cooldownMs),
+      remainingCooldown: OperationGuard.getRemainingCooldown(lockKey, config.cooldownMs),
+      cooldownMs: config.cooldownMs
+    };
   }
 };
 
