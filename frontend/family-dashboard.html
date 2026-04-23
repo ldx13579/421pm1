@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>家属中心 - 社区养老系统</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="family-dashboard.html" class="navbar-brand">
+        <i class="fas fa-heartbeat"></i>
+        <h1>社区养老系统</h1>
+      </a>
+      <div class="navbar-menu">
+        <a href="#" class="nav-link active" data-tab="dashboard">
+          <i class="fas fa-home"></i> 首页
+        </a>
+        <a href="#" class="nav-link" data-tab="elders">
+          <i class="fas fa-users"></i> 老人管理
+        </a>
+        <a href="#" class="nav-link" data-tab="health">
+          <i class="fas fa-heartbeat"></i> 健康管理
+        </a>
+        <a href="#" class="nav-link" data-tab="appointments">
+          <i class="fas fa-calendar-alt"></i> 预约管理
+        </a>
+        <a href="#" class="nav-link" data-tab="records">
+          <i class="fas fa-file-medical"></i> 服务记录
+        </a>
+        <a href="#" class="nav-link" data-tab="profile">
+          <i class="fas fa-user-cog"></i> 个人中心
+        </a>
+        <div class="user-info">
+          <div>
+            <div class="user-name"></div>
+            <div class="user-role"></div>
+          </div>
+          <a href="#" data-action="logout" style="color: #ff416c; margin-left: 10px;">
+            <i class="fas fa-sign-out-alt"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="container">
+      <div id="tab-dashboard" class="tab-content active">
+        <div class="page-header">
+          <h2><i class="fas fa-home"></i> 欢迎回来</h2>
+          <p>管理您的老人信息和预约服务</p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card primary">
+            <div class="stat-icon"><i class="fas fa-users"></i></div>
+            <div class="stat-value" id="stat-elders-count">0</div>
+            <div class="stat-label">已添加老人</div>
+          </div>
+          <div class="stat-card success">
+            <div class="stat-icon"><i class="fas fa-calendar-check"></i></div>
+            <div class="stat-value" id="stat-confirmed-appointments">0</div>
+            <div class="stat-label">已确认预约</div>
+          </div>
+          <div class="stat-card warning">
+            <div class="stat-icon"><i class="fas fa-clock"></i></div>
+            <div class="stat-value" id="stat-pending-appointments">0</div>
+            <div class="stat-label">待确认预约</div>
+          </div>
+          <div class="stat-card danger">
+            <div class="stat-icon"><i class="fas fa-file-medical-alt"></i></div>
+            <div class="stat-value" id="stat-records-count">0</div>
+            <div class="stat-label">服务记录</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="fas fa-calendar-alt"></i> 最近预约</h3>
+          </div>
+          <div id="recent-appointments-list" class="list-group">
+            <div class="empty-state">
+              <i class="fas fa-calendar"></i>
+              <p>暂无预约记录</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-elders" class="tab-content">
+        <div class="page-header">
+          <h2><i class="fas fa-users"></i> 老人管理</h2>
+          <p>管理您添加的老人信息</p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>老人列表</h3>
+            <button class="btn btn-primary btn-sm" id="btn-add-elder">
+              <i class="fas fa-plus"></i> 添加老人
+            </button>
+          </div>
+          <div id="elders-list" class="list-group">
+            <div class="empty-state">
+              <i class="fas fa-user-plus"></i>
+              <p>暂无老人信息</p>
+              <button class="btn btn-primary btn-sm" id="btn-add-elder-first">
+                <i class="fas fa-plus"></i> 添加第一位老人
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-appointments" class="tab-content">
+        <div class="page-header">
+          <h2><i class="fas fa-calendar-alt"></i> 预约管理</h2>
+          <p>查看和管理您的预约订单</p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>预约列表</h3>
+            <button class="btn btn-primary btn-sm" id="btn-create-appointment">
+              <i class="fas fa-plus"></i> 创建预约
+            </button>
+          </div>
+          <div class="tabs">
+            <button class="tab-btn active" data-status="all">全部</button>
+            <button class="tab-btn" data-status="pending">待确认</button>
+            <button class="tab-btn" data-status="confirmed">已确认</button>
+            <button class="tab-btn" data-status="in_progress">进行中</button>
+            <button class="tab-btn" data-status="completed">已完成</button>
+          </div>
+          <div id="appointments-list" class="list-group">
+            <div class="empty-state">
+              <i class="fas fa-calendar"></i>
+              <p>暂无预约记录</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-records" class="tab-content">
+        <div class="page-header">
+          <h2><i class="fas fa-file-medical"></i> 服务记录</h2>
+          <p>查看护工上门服务记录</p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>服务记录列表</h3>
+          </div>
+          <div id="service-records-list" class="list-group">
+            <div class="empty-state">
+              <i class="fas fa-file-medical-alt"></i>
+              <p>暂无服务记录</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-health" class="tab-content">
+        <div class="page-header">
+          <h2><i class="fas fa-heartbeat"></i> 健康管理</h2>
+          <p>查看老人健康数据、用药提醒和健康档案</p>
+        </div>
+
+        <div class="form-group" style="max-width: 300px; margin-bottom: 20px;">
+          <label>选择老人</label>
+          <select id="health-elder-select">
+            <option value="">请选择老人</option>
+          </select>
+        </div>
+
+        <div id="health-content" style="display: none;">
+          <div class="tabs">
+            <button class="tab-btn active" data-health-tab="vital-signs">体征数据</button>
+            <button class="tab-btn" data-health-tab="medication">用药提醒</button>
+            <button class="tab-btn" data-health-tab="sharing">健康档案共享</button>
+          </div>
+
+          <div id="health-tab-vital-signs" class="health-tab-content">
+            <div class="card">
+              <div class="card-header">
+                <h3><i class="fas fa-chart-line"></i> 最新体征数据</h3>
+              </div>
+              <div class="stats-grid" id="vital-signs-overview">
+                <div class="stat-card primary">
+                  <div class="stat-icon"><i class="fas fa-heart"></i></div>
+                  <div class="stat-value">--/--</div>
+                  <div class="stat-label">血压 (mmHg)</div>
+                </div>
+                <div class="stat-card success">
+                  <div class="stat-icon"><i class="fas fa-tint"></i></div>
+                  <div class="stat-value">--</div>
+                  <div class="stat-label">血糖 (mmol/L)</div>
+                </div>
+                <div class="stat-card warning">
+                  <div class="stat-icon"><i class="fas fa-pulse"></i></div>
+                  <div class="stat-value">--</div>
+                  <div class="stat-label">心率 (次/分)</div>
+                </div>
+                <div class="stat-card info">
+                  <div class="stat-icon"><i class="fas fa-thermometer-half"></i></div>
+                  <div class="stat-value">--</div>
+                  <div class="stat-label">体温 (°C)</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="card" style="flex: 1;">
+                <div class="card-header">
+                  <h3><i class="fas fa-chart-area"></i> 血压趋势</h3>
+                </div>
+                <div style="height: 300px; padding: 10px;">
+                  <canvas id="bp-chart"></canvas>
+                </div>
+              </div>
+              <div class="card" style="flex: 1;">
+                <div class="card-header">
+                  <h3><i class="fas fa-chart-line"></i> 血糖趋势</h3>
+                </div>
+                <div style="height: 300px; padding: 10px;">
+                  <canvas id="bg-chart"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3><i class="fas fa-history"></i> 体征数据记录</h3>
+                <button class="btn btn-primary btn-sm" id="btn-add-vital-sign">
+                  <i class="fas fa-plus"></i> 添加记录
+                </button>
+              </div>
+              <div id="vital-signs-list" class="list-group">
+                <div class="empty-state">
+                  <i class="fas fa-clipboard-list"></i>
+                  <p>暂无体征数据记录</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="health-tab-medication" class="health-tab-content" style="display: none;">
+            <div class="card">
+              <div class="card-header">
+                <h3><i class="fas fa-calendar-day"></i> 今日用药计划</h3>
+              </div>
+              <div id="today-medication-stats" style="padding: 15px; display: flex; gap: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 10px; margin-bottom: 20px;">
+                <div style="flex: 1; text-align: center;">
+                  <div style="font-size: 24px; font-weight: bold;" id="today-total">0</div>
+                  <div style="font-size: 12px; opacity: 0.8;">今日总计</div>
+                </div>
+                <div style="flex: 1; text-align: center;">
+                  <div style="font-size: 24px; font-weight: bold; color: #4ade80;" id="today-taken">0</div>
+                  <div style="font-size: 12px; opacity: 0.8;">已服药</div>
+                </div>
+                <div style="flex: 1; text-align: center;">
+                  <div style="font-size: 24px; font-weight: bold; color: #fbbf24;" id="today-pending">0</div>
+                  <div style="font-size: 12px; opacity: 0.8;">待确认</div>
+                </div>
+                <div style="flex: 1; text-align: center;">
+                  <div style="font-size: 24px; font-weight: bold; color: #f87171;" id="today-missed">0</div>
+                  <div style="font-size: 12px; opacity: 0.8;">漏服</div>
+                </div>
+              </div>
+              <div id="today-medication-list" class="list-group">
+                <div class="empty-state">
+                  <i class="fas fa-pills"></i>
+                  <p>今日暂无用药计划</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3><i class="fas fa-pills"></i> 用药提醒列表</h3>
+                <button class="btn btn-primary btn-sm" id="btn-add-medication">
+                  <i class="fas fa-plus"></i> 添加提醒
+                </button>
+              </div>
+              <div id="medication-list" class="list-group">
+                <div class="empty-state">
+                  <i class="fas fa-pills"></i>
+                  <p>暂无用药提醒</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="health-tab-sharing" class="health-tab-content" style="display: none;">
+            <div class="card">
+              <div class="card-header">
+                <h3><i class="fas fa-share-alt"></i> 健康档案授权</h3>
+                <button class="btn btn-primary btn-sm" id="btn-create-sharing">
+                  <i class="fas fa-plus"></i> 创建授权
+                </button>
+              </div>
+              <p style="margin-bottom: 15px; color: #666;">
+                <i class="fas fa-info-circle"></i> 创建授权后，可将分享码提供给社区医院或家庭医生，他们可通过分享码查看授权范围内的健康档案
+              </p>
+              <div id="sharing-list" class="list-group">
+                <div class="empty-state">
+                  <i class="fas fa-share-alt"></i>
+                  <p>暂无健康档案授权</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-profile" class="tab-content">
+        <div class="page-header">
+          <h2><i class="fas fa-user-cog"></i> 个人中心</h2>
+          <p>管理您的个人信息</p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>个人信息</h3>
+          </div>
+          <form id="profile-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label>用户名</label>
+                <input type="text" id="profile-username" disabled>
+              </div>
+              <div class="form-group">
+                <label>角色</label>
+                <input type="text" id="profile-role" disabled>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>姓名</label>
+                <input type="text" id="profile-name" placeholder="请输入姓名">
+              </div>
+              <div class="form-group">
+                <label>手机号</label>
+                <input type="tel" id="profile-phone" placeholder="请输入手机号">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>邮箱</label>
+                <input type="email" id="profile-email" placeholder="请输入邮箱">
+              </div>
+              <div class="form-group">
+                <label>与老人关系</label>
+                <input type="text" id="profile-relation" placeholder="如：儿子、女儿">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>居住地址</label>
+              <input type="text" id="profile-address" placeholder="请输入居住地址">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>紧急联系人</label>
+                <input type="text" id="profile-emergency-contact" placeholder="请输入紧急联系人">
+              </div>
+              <div class="form-group">
+                <label>紧急联系电话</label>
+                <input type="tel" id="profile-emergency-phone" placeholder="请输入紧急联系电话">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">
+              <i class="fas fa-save"></i> 保存修改
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>修改密码</h3>
+          </div>
+          <form id="password-form">
+            <div class="form-group">
+              <label>当前密码<span class="required">*</span></label>
+              <input type="password" id="current-password" placeholder="请输入当前密码" required>
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 请输入您当前的登录密码</span>
+            </div>
+            <div class="form-group">
+              <label>新密码<span class="required">*</span></label>
+              <input type="password" id="new-password" placeholder="请输入新密码（至少6位）" required>
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 至少6位字符，建议包含字母、数字和特殊字符</span>
+            </div>
+            <div class="form-group">
+              <label>确认新密码<span class="required">*</span></label>
+              <input type="password" id="confirm-new-password" placeholder="请再次输入新密码" required>
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 请再次输入新密码以确认</span>
+            </div>
+            <button type="submit" class="btn btn-warning">
+              <i class="fas fa-key"></i> 修改密码
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="elder-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="elder-modal-title">添加老人</h3>
+        <button class="modal-close" data-modal="elder-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="elder-form">
+          <input type="hidden" id="elder-id">
+          <div class="form-row">
+            <div class="form-group">
+              <label>姓名<span class="required">*</span></label>
+              <input type="text" id="elder-name" placeholder="请输入老人姓名" required>
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 请输入老人的真实姓名</span>
+            </div>
+            <div class="form-group">
+              <label>年龄</label>
+              <input type="number" id="elder-age" placeholder="请输入年龄" min="0" max="150">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 请输入老人的实际年龄（0-150岁）</span>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>性别</label>
+              <select id="elder-gender">
+                <option value="">请选择</option>
+                <option value="male">男</option>
+                <option value="female">女</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>身份证号</label>
+              <input type="text" id="elder-id-card" placeholder="请输入身份证号">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 可选，用于身份验证</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>健康状况</label>
+            <textarea id="elder-health-status" placeholder="请描述老人的健康状况"></textarea>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 如：高血压、糖尿病、行动不便等</span>
+          </div>
+          <div class="form-group">
+            <label>既往病史</label>
+            <textarea id="elder-medical-history" placeholder="请描述老人的既往病史"></textarea>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 如：心脏病史、手术史等</span>
+          </div>
+          <div class="form-group">
+            <label>饮食禁忌</label>
+            <textarea id="elder-dietary-restrictions" placeholder="请描述老人的饮食禁忌"></textarea>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 如：糖尿病患者忌食甜食、高血压患者低盐饮食等</span>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>居住地址</label>
+              <input type="text" id="elder-address" placeholder="请输入居住地址">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 服务上门的地址</span>
+            </div>
+            <div class="form-group">
+              <label>联系电话</label>
+              <input type="tel" id="elder-phone" placeholder="请输入联系电话">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 老人本人或家属的联系电话</span>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>紧急联系人</label>
+              <input type="text" id="elder-emergency-contact" placeholder="请输入紧急联系人">
+            </div>
+            <div class="form-group">
+              <label>紧急联系电话</label>
+              <input type="tel" id="elder-emergency-phone" placeholder="请输入紧急联系电话">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>备注</label>
+            <textarea id="elder-notes" placeholder="其他需要说明的信息"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-modal="elder-modal">取消</button>
+        <button class="btn btn-primary" id="btn-save-elder">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="appointment-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>创建预约</h3>
+        <button class="modal-close" data-modal="appointment-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="appointment-form">
+          <div class="form-group">
+            <label>选择老人<span class="required">*</span></label>
+            <select id="appointment-elder" required>
+              <option value="">请选择老人</option>
+            </select>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 请选择需要服务的老人</span>
+          </div>
+          <div class="form-group">
+            <label>服务类型<span class="required">*</span></label>
+            <select id="appointment-service-type" required>
+              <option value="">请选择服务类型</option>
+              <option value="daily_care">日常照料</option>
+              <option value="medical_care">医疗护理</option>
+              <option value="companionship">陪伴服务</option>
+              <option value="housekeeping">家政服务</option>
+            </select>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 日常照料：生活照料、洗漱等；医疗护理：专业护理、健康监测等</span>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>服务日期<span class="required">*</span></label>
+              <input type="date" id="appointment-date" required>
+            </div>
+            <div class="form-group">
+              <label>服务时间<span class="required">*</span></label>
+              <input type="time" id="appointment-time" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>服务时长（分钟）</label>
+            <input type="number" id="appointment-duration" placeholder="请输入服务时长" value="60" min="30">
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 最小30分钟，建议根据服务内容设置合适时长</span>
+          </div>
+          <div class="form-group">
+            <label>备注</label>
+            <textarea id="appointment-notes" placeholder="请输入特殊需求或备注"></textarea>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 如有特殊要求请在此说明，如：需要准备的物品、特殊注意事项等</span>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-modal="appointment-modal">取消</button>
+        <button class="btn btn-primary" id="btn-save-appointment">创建预约</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="appointment-detail-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>预约详情</h3>
+        <button class="modal-close" data-modal="appointment-detail-modal">&times;</button>
+      </div>
+      <div class="modal-body" id="appointment-detail-content">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-modal="appointment-detail-modal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="record-detail-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>服务记录详情</h3>
+        <button class="modal-close" data-modal="record-detail-modal">&times;</button>
+      </div>
+      <div class="modal-body" id="record-detail-content">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-modal="record-detail-modal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="vital-sign-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="vital-sign-modal-title">添加体征数据</h3>
+        <button class="modal-close" data-modal="vital-sign-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="vital-sign-form">
+          <input type="hidden" id="vital-sign-id">
+          <div class="form-row">
+            <div class="form-group">
+              <label>测量日期<span class="required">*</span></label>
+              <input type="date" id="vital-sign-date" required>
+            </div>
+            <div class="form-group">
+              <label>测量时间<span class="required">*</span></label>
+              <input type="time" id="vital-sign-time" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>收缩压（高压）</label>
+              <input type="number" id="vital-sign-systolic" placeholder="如：120" min="60" max="250">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 单位：mmHg，正常范围：90-140</span>
+            </div>
+            <div class="form-group">
+              <label>舒张压（低压）</label>
+              <input type="number" id="vital-sign-diastolic" placeholder="如：80" min="40" max="150">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 单位：mmHg，正常范围：60-90</span>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>心率</label>
+              <input type="number" id="vital-sign-heart-rate" placeholder="如：75" min="30" max="220">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 单位：次/分，正常范围：60-100</span>
+            </div>
+            <div class="form-group">
+              <label>血糖值</label>
+              <input type="number" id="vital-sign-glucose" placeholder="如：5.5" step="0.1" min="2" max="30">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 单位：mmol/L，空腹正常：3.9-6.1</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>血糖测量类型</label>
+            <select id="vital-sign-glucose-type">
+              <option value="">请选择</option>
+              <option value="fasting">空腹血糖</option>
+              <option value="postprandial">餐后血糖</option>
+              <option value="random">随机血糖</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>体温</label>
+              <input type="number" id="vital-sign-temperature" placeholder="如：36.5" step="0.1" min="35" max="42">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 单位：°C，正常范围：36.0-37.2</span>
+            </div>
+            <div class="form-group">
+              <label>血氧饱和度</label>
+              <input type="number" id="vital-sign-oxygen" placeholder="如：98" min="70" max="100">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 单位：%，正常范围：95-100</span>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>体重</label>
+              <input type="number" id="vital-sign-weight" placeholder="如：65.5" step="0.1" min="20" max="200">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 单位：kg</span>
+            </div>
+            <div class="form-group">
+              <label>身高</label>
+              <input type="number" id="vital-sign-height" placeholder="如：170" min="100" max="220">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 单位：cm</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>测量设备</label>
+            <select id="vital-sign-device">
+              <option value="manual">手动录入</option>
+              <option value="blood_pressure_monitor">智能血压计</option>
+              <option value="blood_glucose_meter">智能血糖仪</option>
+              <option value="smartwatch">智能手表</option>
+              <option value="thermometer">电子体温计</option>
+              <option value="scale">智能体重秤</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>备注</label>
+            <textarea id="vital-sign-notes" placeholder="其他需要说明的信息"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-modal="vital-sign-modal">取消</button>
+        <button class="btn btn-primary" id="btn-save-vital-sign">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="medication-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="medication-modal-title">添加用药提醒</h3>
+        <button class="modal-close" data-modal="medication-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="medication-form">
+          <input type="hidden" id="medication-id">
+          <div class="form-group">
+            <label>药品名称<span class="required">*</span></label>
+            <input type="text" id="medication-name" placeholder="请输入药品名称" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 如：阿司匹林、硝苯地平缓释片</span>
+          </div>
+          <div class="form-group">
+            <label>通用名</label>
+            <input type="text" id="medication-generic" placeholder="请输入通用名">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>剂量<span class="required">*</span></label>
+              <input type="text" id="medication-dosage" placeholder="如：1片、10mg" required>
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 每次服用的剂量</span>
+            </div>
+            <div class="form-group">
+              <label>用药频率<span class="required">*</span></label>
+              <select id="medication-frequency" required>
+                <option value="">请选择</option>
+                <option value="once_daily">每日一次</option>
+                <option value="twice_daily">每日两次</option>
+                <option value="three_times_daily">每日三次</option>
+                <option value="four_times_daily">每日四次</option>
+                <option value="before_bed">睡前一次</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>用药时间<span class="required">*</span></label>
+            <div id="medication-times-container">
+              <div class="form-row" style="margin-bottom: 10px;">
+                <input type="time" class="medication-time-input" style="flex: 1; margin-right: 10px;">
+                <button type="button" class="btn btn-danger btn-sm remove-time-btn" style="padding: 5px 10px;">
+                  <i class="fas fa-minus"></i>
+                </button>
+              </div>
+            </div>
+            <button type="button" id="btn-add-time" class="btn btn-secondary btn-sm">
+              <i class="fas fa-plus"></i> 添加时间
+            </button>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 根据用药频率设置具体时间</span>
+          </div>
+          <div class="form-group">
+            <label>用药方式</label>
+            <select id="medication-admin-type">
+              <option value="">请选择</option>
+              <option value="before_meal">饭前服用</option>
+              <option value="after_meal">饭后服用</option>
+              <option value="before_bed">睡前服用</option>
+              <option value="anytime">随时服用</option>
+              <option value="empty_stomach">空腹服用</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>开始日期</label>
+              <input type="date" id="medication-start-date">
+            </div>
+            <div class="form-group">
+              <label>结束日期</label>
+              <input type="date" id="medication-end-date">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 不填表示长期用药</span>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>剩余药量</label>
+              <input type="number" id="medication-quantity" placeholder="如：30" min="0">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 剩余药品数量</span>
+            </div>
+            <div class="form-group">
+              <label>补充提醒阈值</label>
+              <input type="number" id="medication-refill" placeholder="如：7" min="1">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 剩余少于此数量时提醒补充</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>开方医生</label>
+            <input type="text" id="medication-physician" placeholder="请输入医生姓名">
+          </div>
+          <div class="form-group">
+            <label>适应症/用途</label>
+            <textarea id="medication-indication" placeholder="该药品用于治疗什么病症"></textarea>
+          </div>
+          <div class="form-group">
+            <label>副作用注意事项</label>
+            <textarea id="medication-side-effects" placeholder="该药品可能产生的副作用及注意事项"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-modal="medication-modal">取消</button>
+        <button class="btn btn-primary" id="btn-save-medication">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sharing-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="sharing-modal-title">创建健康档案授权</h3>
+        <button class="modal-close" data-modal="sharing-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="sharing-form">
+          <input type="hidden" id="sharing-id">
+          <div class="form-group">
+            <label>授权类型<span class="required">*</span></label>
+            <select id="sharing-type" required>
+              <option value="">请选择</option>
+              <option value="hospital">社区医院</option>
+              <option value="doctor">家庭医生</option>
+              <option value="institution">养老机构</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>接收方名称<span class="required">*</span></label>
+            <input type="text" id="sharing-recipient" placeholder="如：XX社区医院、张医生" required>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>接收方标识</label>
+              <input type="text" id="sharing-recipient-id" placeholder="可选，用于系统对接">
+            </div>
+            <div class="form-group">
+              <label>联系方式</label>
+              <input type="text" id="sharing-contact" placeholder="电话或其他联系方式">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>授权用途</label>
+            <textarea id="sharing-purpose" placeholder="授权查看健康档案的用途说明"></textarea>
+          </div>
+          <div class="form-group">
+            <label>访问范围<span class="required">*</span></label>
+            <div class="checkbox-group">
+              <label>
+                <input type="checkbox" class="sharing-scope" value="vital_signs">
+                <span>体征数据（血压、血糖、心率等）</span>
+              </label>
+              <label>
+                <input type="checkbox" class="sharing-scope" value="medication">
+                <span>用药记录</span>
+              </label>
+              <label>
+                <input type="checkbox" class="sharing-scope" value="medical_history">
+                <span>病史信息</span>
+              </label>
+              <label>
+                <input type="checkbox" class="sharing-scope" value="service_records">
+                <span>服务记录</span>
+              </label>
+              <label>
+                <input type="checkbox" class="sharing-scope" value="all" id="scope-all">
+                <span>全部健康档案</span>
+              </label>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>开始日期<span class="required">*</span></label>
+              <input type="date" id="sharing-start-date" required>
+            </div>
+            <div class="form-group">
+              <label>结束日期</label>
+              <input type="date" id="sharing-end-date">
+              <span class="form-hint"><i class="fas fa-info-circle"></i> 不填表示永久授权</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label style="display: flex; align-items: center;">
+              <input type="checkbox" id="sharing-permanent" style="margin-right: 8px;">
+              <span>永久授权（不限时间）</span>
+            </label>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-modal="sharing-modal">取消</button>
+        <button class="btn btn-primary" id="btn-save-sharing">创建授权</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sharing-detail-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>授权详情</h3>
+        <button class="modal-close" data-modal="sharing-detail-modal">&times;</button>
+      </div>
+      <div class="modal-body" id="sharing-detail-content">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-modal="sharing-detail-modal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/family.js"></script>
+</body>
+</html>

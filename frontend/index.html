@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>社区养老系统</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 登录页面 -->
+    <div id="login-page" class="login-container">
+      <div class="login-card">
+        <div class="login-header">
+          <h1><i class="fas fa-heartbeat"></i> 社区养老系统</h1>
+          <p>智慧养老，关爱相伴</p>
+        </div>
+
+        <div class="role-selector">
+          <button class="role-btn active" data-role="family">
+            <i class="fas fa-user-friends"></i>
+            家属
+          </button>
+          <button class="role-btn" data-role="caregiver">
+            <i class="fas fa-user-nurse"></i>
+            护工
+          </button>
+          <button class="role-btn" data-role="medical">
+            <i class="fas fa-user-md"></i>
+            医护
+          </button>
+        </div>
+
+        <form id="login-form">
+          <div class="form-group">
+            <label for="login-username">用户名<span class="required">*</span></label>
+            <input type="text" id="login-username" placeholder="请输入用户名" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 请输入您注册时使用的用户名</span>
+          </div>
+          <div class="form-group">
+            <label for="login-password">密码<span class="required">*</span></label>
+            <input type="password" id="login-password" placeholder="请输入密码" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 请输入您的登录密码，区分大小写</span>
+          </div>
+          <button type="submit" class="btn btn-primary">
+            <i class="fas fa-sign-in-alt"></i> 登录
+          </button>
+        </form>
+
+        <div class="login-footer">
+          <span>还没有账号？</span>
+          <a href="#" id="show-register">立即注册</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 注册页面 -->
+    <div id="register-page" class="login-container hidden">
+      <div class="login-card">
+        <div class="login-header">
+          <h1><i class="fas fa-user-plus"></i> 用户注册</h1>
+          <p>加入社区养老系统，享受便捷服务</p>
+        </div>
+
+        <div class="role-selector">
+          <button class="role-btn active" data-role="family">
+            <i class="fas fa-user-friends"></i>
+            家属
+          </button>
+          <button class="role-btn" data-role="caregiver">
+            <i class="fas fa-user-nurse"></i>
+            护工
+          </button>
+          <button class="role-btn" data-role="medical">
+            <i class="fas fa-user-md"></i>
+            医护
+          </button>
+        </div>
+
+        <form id="register-form">
+          <div class="form-group">
+            <label for="register-username">用户名<span class="required">*</span></label>
+            <input type="text" id="register-username" placeholder="请输入用户名" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 2-20个字符，支持字母、数字、下划线，登录时使用</span>
+          </div>
+          <div class="form-group">
+            <label for="register-name">姓名<span class="required">*</span></label>
+            <input type="text" id="register-name" placeholder="请输入真实姓名" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 请输入您的真实姓名</span>
+          </div>
+          <div class="form-group">
+            <label for="register-phone">手机号</label>
+            <input type="tel" id="register-phone" placeholder="请输入手机号">
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 可选，用于接收通知和紧急联系</span>
+          </div>
+          <div class="form-group">
+            <label for="register-email">邮箱</label>
+            <input type="email" id="register-email" placeholder="请输入邮箱">
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 可选，用于找回密码和接收系统通知</span>
+          </div>
+          <div class="form-group">
+            <label for="register-password">密码<span class="required">*</span></label>
+            <input type="password" id="register-password" placeholder="请输入密码" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 至少6位字符，建议包含字母、数字和特殊字符以提高安全性</span>
+          </div>
+          <div class="form-group">
+            <label for="register-confirm-password">确认密码<span class="required">*</span></label>
+            <input type="password" id="register-confirm-password" placeholder="请再次输入密码" required>
+            <span class="form-hint"><i class="fas fa-info-circle"></i> 请再次输入密码以确认</span>
+          </div>
+          <button type="submit" class="btn btn-primary">
+            <i class="fas fa-user-plus"></i> 注册
+          </button>
+        </form>
+
+        <div class="login-footer">
+          <span>已有账号？</span>
+          <a href="#" id="show-login">立即登录</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
