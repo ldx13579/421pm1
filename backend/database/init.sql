@@ -219,6 +219,53 @@ CREATE TABLE IF NOT EXISTS health_record_sharing (
   FOREIGN KEY (family_id) REFERENCES users(id)
 );
 
+-- 智能设备注册表（用于对接不同品牌的智能设备）
+CREATE TABLE IF NOT EXISTS devices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  elder_id INTEGER NOT NULL,
+  brand TEXT NOT NULL, -- 设备品牌：'omron', 'yuwell', 'xiaomi', 'generic' 等
+  device_type TEXT NOT NULL, -- 设备类型：'blood_pressure_monitor', 'blood_glucose_meter', 'smartwatch', 'thermometer', 'scale'
+  device_serial TEXT UNIQUE NOT NULL, -- 设备序列号/唯一标识
+  model TEXT, -- 设备型号
+  config TEXT, -- 设备配置（JSON对象，存储驱动特定配置）
+  is_active INTEGER DEFAULT 1, -- 是否启用：0=禁用, 1=启用
+  is_connected INTEGER DEFAULT 0, -- 是否已连接：0=未连接, 1=已连接
+  last_connected_at DATETIME, -- 最后连接时间
+  last_synced_at DATETIME, -- 最后同步时间
+  sync_count INTEGER DEFAULT 0, -- 同步次数
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (elder_id) REFERENCES elders(id)
+);
+
+-- 通知日志表（用于追踪通知发送，实现防轰炸策略）
+CREATE TABLE IF NOT EXISTS notification_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL, -- 接收通知的用户ID（家属）
+  type TEXT NOT NULL, -- 通知类型：'medication_reminder', 'missed_medication', 'vital_signs_alert', 'system'
+  related_type TEXT, -- 关联数据类型：'medication_record', 'appointment', 'vital_signs'
+  related_id INTEGER, -- 关联数据ID
+  priority TEXT DEFAULT 'normal', -- 优先级：'low', 'normal', 'high', 'urgent'
+  escalation_level INTEGER DEFAULT 0, -- 升级级别：0=第一次, 1=第二次, 2=第三次...
+  message TEXT, -- 通知内容
+  sent_successfully INTEGER DEFAULT 1, -- 是否发送成功：0=失败, 1=成功
+  channel TEXT DEFAULT 'websocket', -- 发送渠道：'websocket', 'sms', 'email', 'push'
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+-- 确认服药操作锁表（用于防重复点击和并发控制）
+CREATE TABLE IF NOT EXISTS medication_confirmation_locks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  reminder_id INTEGER NOT NULL,
+  scheduled_date DATE NOT NULL,
+  scheduled_time TEXT NOT NULL,
+  locked_by INTEGER, -- 锁定人用户ID
+  locked_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME NOT NULL, -- 锁过期时间（防止死锁）
+  FOREIGN KEY (reminder_id) REFERENCES medication_reminders(id)
+);
+
 -- 插入测试数据
 -- 家属测试用户
 INSERT INTO users (username, password, role, name, phone) VALUES 

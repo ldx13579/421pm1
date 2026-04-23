@@ -357,7 +357,6 @@ router.post('/', authorizeRoles(['family', 'caregiver', 'medical']), async (req,
   }
 });
 
-// 确认服药
 router.post('/confirm-medication', authorizeRoles(['family', 'caregiver', 'medical']), async (req, res) => {
   try {
     const { reminder_id, elder_id, scheduled_date, scheduled_time, status, confirmation_method, notes } = req.body;
@@ -382,13 +381,61 @@ router.post('/confirm-medication', authorizeRoles(['family', 'caregiver', 'medic
       }
     }
 
-    const now = new Date();
-    const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const reminder = await get(
+      'SELECT * FROM medication_reminders WHERE id = ?',
+      [parseInt(reminder_id)]
+    );
+
+    if (!reminder) {
+      return res.status(404).json({
+        success: false,
+        message: '用药提醒不存在'
+      });
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    
+    if (scheduled_date > today) {
+      return res.status(400).json({
+        success: false,
+        message: '不能确认未来日期的服药',
+        error_code: 'FUTURE_DATE_NOT_ALLOWED'
+      });
+    }
 
     const existingRecord = await get(`
       SELECT * FROM medication_records 
       WHERE reminder_id = ? AND scheduled_date = ? AND scheduled_time = ?
     `, [parseInt(reminder_id), scheduled_date, scheduled_time]);
+
+    if (existingRecord) {
+      if (['taken', 'missed', 'skipped'].includes(existingRecord.status)) {
+        return res.status(400).json({
+          success: false,
+          message: `该服药记录已标记为${getStatusText(existingRecord.status)}，无法重复操作`,
+          error_code: 'ALREADY_CONFIRMED',
+          current_status: existingRecord.status
+        });
+      }
+
+      const activeLock = await get(`
+        SELECT * FROM medication_confirmation_locks 
+        WHERE reminder_id = ? AND scheduled_date = ? AND scheduled_time = ?
+          AND expires_at > CURRENT_TIMESTAMP
+      `, [parseInt(reminder_id), scheduled_date, scheduled_time]);
+
+      if (activeLock && activeLock.locked_by !== req.user.id) {
+        return res.status(429).json({
+          success: false,
+          message: '操作正在进行中，请稍后再试',
+          error_code: 'OPERATION_IN_PROGRESS'
+        });
+      }
+    }
+
+    const now = new Date();
+    const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const lockExpiresAt = new Date(now.getTime() + 30000).toISOString();
 
     if (existingRecord) {
       await run(`
@@ -420,9 +467,25 @@ router.post('/confirm-medication', authorizeRoles(['family', 'caregiver', 'medic
       res.json({
         success: true,
         message: '服药记录已更新',
-        data: { id: existingRecord.id }
+        data: { 
+          id: existingRecord.id,
+          status: status || 'taken',
+          actual_time: currentTime
+        }
       });
     } else {
+      await run(`
+        INSERT INTO medication_confirmation_locks (
+          reminder_id, scheduled_date, scheduled_time, locked_by, expires_at
+        ) VALUES (?, ?, ?, ?, ?)
+      `, [
+        parseInt(reminder_id),
+        scheduled_date,
+        scheduled_time,
+        req.user.id,
+        lockExpiresAt
+      ]);
+
       const result = await run(`
         INSERT INTO medication_records (
           reminder_id, elder_id, scheduled_date, scheduled_time,
@@ -448,10 +511,19 @@ router.post('/confirm-medication', authorizeRoles(['family', 'caregiver', 'medic
         `, [parseInt(reminder_id)]);
       }
 
+      await run(`
+        DELETE FROM medication_confirmation_locks 
+        WHERE reminder_id = ? AND scheduled_date = ? AND scheduled_time = ?
+      `, [parseInt(reminder_id), scheduled_date, scheduled_time]);
+
       res.status(201).json({
         success: true,
         message: '服药记录已创建',
-        data: { id: result.lastID }
+        data: { 
+          id: result.lastID,
+          status: status || 'taken',
+          actual_time: currentTime
+        }
       });
     }
   } catch (error) {
@@ -463,6 +535,16 @@ router.post('/confirm-medication', authorizeRoles(['family', 'caregiver', 'medic
     });
   }
 });
+
+function getStatusText(status) {
+  const statusMap = {
+    'pending': '待确认',
+    'taken': '已服药',
+    'missed': '漏服',
+    'skipped': '已跳过'
+  };
+  return statusMap[status] || status;
+}
 
 // 标记漏服
 router.post('/mark-missed', authorizeRoles(['family', 'caregiver', 'medical']), async (req, res) => {

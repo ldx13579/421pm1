@@ -1581,7 +1581,7 @@ async function loadTodayMedication() {
     }
 
     container.innerHTML = schedule.map(item => `
-      <div class="list-group-item">
+      <div class="list-group-item" id="medication-item-${item.reminder_id}-${item.scheduled_date}-${item.scheduled_time.replace(':', '-')}">
         <div class="item-info">
           <div class="item-title">
             <i class="fas fa-pills" style="color: ${getMedicationStatusColor(item.status)}; margin-right: 8px;"></i>
@@ -1595,7 +1595,16 @@ async function loadTodayMedication() {
         </div>
         <div class="item-actions">
           ${item.status === 'pending' ? `
-            <button class="btn btn-success btn-sm" onclick="confirmMedication(${item.reminder_id}, '${item.scheduled_date}', '${item.scheduled_time}')">
+            <button 
+              class="btn btn-success btn-sm medication-confirm-btn" 
+              id="confirm-btn-${item.reminder_id}-${item.scheduled_date}-${item.scheduled_time.replace(':', '-')}"
+              data-reminder-id="${item.reminder_id}"
+              data-date="${item.scheduled_date}"
+              data-time="${item.scheduled_time}"
+              data-medication="${item.medication_name}"
+              data-dosage="${item.dosage}"
+              onclick="handleConfirmMedication(this)"
+            >
               <i class="fas fa-check"></i> 确认服药
             </button>
           ` : ''}
@@ -1648,8 +1657,45 @@ function getAdministrationTypeText(type) {
   return types[type] || type;
 }
 
-async function confirmMedication(reminderId, date, time) {
+async function handleConfirmMedication(button) {
+  const reminderId = parseInt(button.dataset.reminderId);
+  const date = button.dataset.date;
+  const time = button.dataset.time;
+  const medicationName = button.dataset.medication;
+  const dosage = button.dataset.dosage;
+  
+  const today = new Date().toISOString().split('T')[0];
+  
+  if (date > today) {
+    showToast('不能确认未来日期的服药', 'warning');
+    return;
+  }
+  
+  if (button.dataset.confirming === 'true') {
+    return;
+  }
+  
+  button.dataset.confirming = 'true';
+  
+  const originalHtml = button.innerHTML;
+  button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 请稍候...';
+  button.disabled = true;
+  
   try {
+    const confirmed = await showConfirmDialog(
+      '确认服药',
+      `您确定要标记 "${medicationName} ${dosage}" 为已服用吗？<br><small>时间: ${date} ${time}</small>`,
+      '确认服用',
+      '取消'
+    );
+    
+    if (!confirmed) {
+      button.innerHTML = originalHtml;
+      button.disabled = false;
+      button.dataset.confirming = 'false';
+      return;
+    }
+    
     await medicationApi.confirmMedication({
       reminder_id: reminderId,
       elder_id: currentHealthElderId,
@@ -1658,12 +1704,121 @@ async function confirmMedication(reminderId, date, time) {
       status: 'taken',
       confirmation_method: 'button'
     });
+    
+    const itemKey = `${reminderId}-${date}-${time.replace(':', '-')}`;
+    const itemElement = document.getElementById(`medication-item-${itemKey}`);
+    if (itemElement) {
+      itemElement.querySelector('.item-actions').innerHTML = '';
+      const badgeElement = itemElement.querySelector('.badge');
+      if (badgeElement) {
+        badgeElement.className = 'badge success';
+        badgeElement.textContent = '已服药';
+      }
+      const iconElement = itemElement.querySelector('.fa-pills');
+      if (iconElement) {
+        iconElement.style.color = '#10b981';
+      }
+    }
+    
     showToast('已确认服药', 'success');
-    loadTodayMedication();
+    
+    setTimeout(() => {
+      loadTodayMedication();
+    }, 500);
+    
   } catch (error) {
     console.error('确认服药失败:', error);
-    showToast('确认失败', 'error');
+    
+    let errorMessage = '确认失败';
+    let errorType = 'error';
+    
+    if (error.response) {
+      const errorData = error.response;
+      
+      if (errorData.error_code === 'ALREADY_CONFIRMED') {
+        errorMessage = errorData.message || '该服药记录已确认';
+        errorType = 'warning';
+        
+        const itemKey = `${reminderId}-${date}-${time.replace(':', '-')}`;
+        const itemElement = document.getElementById(`medication-item-${itemKey}`);
+        if (itemElement) {
+          itemElement.querySelector('.item-actions').innerHTML = '';
+        }
+      } else if (errorData.error_code === 'FUTURE_DATE_NOT_ALLOWED') {
+        errorMessage = '不能确认未来日期的服药';
+        errorType = 'warning';
+      } else if (errorData.error_code === 'OPERATION_IN_PROGRESS') {
+        errorMessage = '操作正在进行中，请稍后再试';
+        errorType = 'warning';
+      } else if (errorData.message) {
+        errorMessage = errorData.message;
+      }
+    }
+    
+    showToast(errorMessage, errorType);
+    
+    button.innerHTML = originalHtml;
+    button.disabled = false;
+    button.dataset.confirming = 'false';
   }
+}
+
+function showConfirmDialog(title, message, confirmText, cancelText) {
+  return new Promise((resolve) => {
+    const modalId = 'confirm-dialog-' + Date.now();
+    
+    const modalHtml = `
+      <div class="modal fade show" id="${modalId}" tabindex="-1" style="display: block; background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">
+                <i class="fas fa-question-circle" style="color: #f59e0b; margin-right: 8px;"></i>
+                ${title}
+              </h5>
+            </div>
+            <div class="modal-body">
+              <p>${message}</p>
+            </div>
+            <div class="modal-footer" style="justify-content: flex-end;">
+              <button type="button" class="btn btn-secondary" id="${modalId}-cancel">
+                ${cancelText}
+              </button>
+              <button type="button" class="btn btn-primary" id="${modalId}-confirm">
+                ${confirmText}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = modalHtml;
+    document.body.appendChild(tempDiv.firstElementChild);
+    
+    const modal = document.getElementById(modalId);
+    const confirmBtn = document.getElementById(`${modalId}-confirm`);
+    const cancelBtn = document.getElementById(`${modalId}-cancel`);
+    
+    const closeModal = (result) => {
+      modal.remove();
+      resolve(result);
+    };
+    
+    confirmBtn.addEventListener('click', () => closeModal(true));
+    cancelBtn.addEventListener('click', () => closeModal(false));
+    
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        closeModal(false);
+      }
+    });
+  });
+}
+
+async function confirmMedication(reminderId, date, time) {
+  console.warn('confirmMedication 函数已废弃，请使用 handleConfirmMedication');
 }
 
 async function loadMedicationList() {
