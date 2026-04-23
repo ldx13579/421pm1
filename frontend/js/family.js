@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initModals();
   loadAllData();
   initForms();
+  initHealthModule();
 });
 
 function initTabs() {
@@ -44,6 +45,9 @@ function loadTabData(tab) {
       break;
     case 'elders':
       loadEldersList();
+      break;
+    case 'health':
+      loadHealthElderSelect();
       break;
     case 'appointments':
       loadAppointmentsList();
@@ -135,6 +139,7 @@ async function loadEldersList() {
     const response = await eldersApi.getAll();
     eldersData = response.data || [];
     renderEldersList();
+    loadHealthElderSelect();
   } catch (error) {
     console.error('加载老人列表失败:', error);
     showToast('加载老人列表失败', 'error');
@@ -1032,5 +1037,1075 @@ async function changePassword(e) {
     showToast(error.message || '修改密码失败', 'error');
   } finally {
     setFormSubmitting(form, false);
+  }
+}
+
+let currentHealthElderId = null;
+let bpChart = null;
+let bgChart = null;
+
+function initHealthModule() {
+  const elderSelect = document.getElementById('health-elder-select');
+  if (!elderSelect) return;
+
+  elderSelect.addEventListener('change', function() {
+    currentHealthElderId = this.value ? parseInt(this.value) : null;
+    if (currentHealthElderId) {
+      document.getElementById('health-content').style.display = 'block';
+      loadHealthData();
+    } else {
+      document.getElementById('health-content').style.display = 'none';
+    }
+  });
+
+  document.querySelectorAll('.tab-btn[data-health-tab]').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.tab-btn[data-health-tab]').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      
+      const tab = this.dataset.healthTab;
+      document.querySelectorAll('.health-tab-content').forEach(tc => tc.style.display = 'none');
+      document.getElementById(`health-tab-${tab}`).style.display = 'block';
+      
+      if (currentHealthElderId) {
+        switch (tab) {
+          case 'vital-signs':
+            loadVitalSignsOverview();
+            loadVitalSignsList();
+            break;
+          case 'medication':
+            loadTodayMedication();
+            loadMedicationList();
+            break;
+          case 'sharing':
+            loadSharingList();
+            break;
+        }
+      }
+    });
+  });
+
+  const addVitalSignBtn = document.getElementById('btn-add-vital-sign');
+  if (addVitalSignBtn) {
+    addVitalSignBtn.addEventListener('click', openVitalSignModal);
+  }
+
+  const saveVitalSignBtn = document.getElementById('btn-save-vital-sign');
+  if (saveVitalSignBtn) {
+    saveVitalSignBtn.addEventListener('click', saveVitalSign);
+  }
+
+  const addMedicationBtn = document.getElementById('btn-add-medication');
+  if (addMedicationBtn) {
+    addMedicationBtn.addEventListener('click', openMedicationModal);
+  }
+
+  const saveMedicationBtn = document.getElementById('btn-save-medication');
+  if (saveMedicationBtn) {
+    saveMedicationBtn.addEventListener('click', saveMedication);
+  }
+
+  const createSharingBtn = document.getElementById('btn-create-sharing');
+  if (createSharingBtn) {
+    createSharingBtn.addEventListener('click', openSharingModal);
+  }
+
+  const saveSharingBtn = document.getElementById('btn-save-sharing');
+  if (saveSharingBtn) {
+    saveSharingBtn.addEventListener('click', saveSharing);
+  }
+
+  const addTimeBtn = document.getElementById('btn-add-time');
+  if (addTimeBtn) {
+    addTimeBtn.addEventListener('click', addMedicationTime);
+  }
+
+  document.addEventListener('click', function(e) {
+    if (e.target.classList.contains('remove-time-btn')) {
+      const container = document.getElementById('medication-times-container');
+      if (container.children.length > 1) {
+        e.target.closest('.form-row').remove();
+      }
+    }
+  });
+
+  const scopeAllCheckbox = document.getElementById('scope-all');
+  if (scopeAllCheckbox) {
+    scopeAllCheckbox.addEventListener('change', function() {
+      document.querySelectorAll('.sharing-scope:not(#scope-all)').forEach(cb => {
+        cb.checked = this.checked;
+        cb.disabled = this.checked;
+      });
+    });
+  }
+
+  const permanentCheckbox = document.getElementById('sharing-permanent');
+  if (permanentCheckbox) {
+    permanentCheckbox.addEventListener('change', function() {
+      const endDateInput = document.getElementById('sharing-end-date');
+      if (endDateInput) {
+        endDateInput.disabled = this.checked;
+        if (this.checked) {
+          endDateInput.value = '';
+        }
+      }
+    });
+  }
+}
+
+function loadHealthElderSelect() {
+  const elderSelect = document.getElementById('health-elder-select');
+  if (!elderSelect || !eldersData || eldersData.length === 0) return;
+
+  const currentValue = elderSelect.value;
+  elderSelect.innerHTML = '<option value="">请选择老人</option>';
+  
+  eldersData.forEach(elder => {
+    elderSelect.innerHTML += `
+      <option value="${elder.id}">${elder.name}${elder.age ? ` (${elder.age}岁)` : ''}</option>
+    `;
+  });
+
+  if (currentValue && eldersData.find(e => e.id === parseInt(currentValue))) {
+    elderSelect.value = currentValue;
+  }
+}
+
+function loadHealthData() {
+  if (!currentHealthElderId) return;
+
+  loadVitalSignsOverview();
+  loadVitalSignsList();
+  loadTodayMedication();
+  loadMedicationList();
+  loadSharingList();
+}
+
+async function loadVitalSignsOverview() {
+  if (!currentHealthElderId) return;
+
+  try {
+    const response = await vitalSignsApi.getOverview(currentHealthElderId);
+    const data = response.data;
+
+    const overviewContainer = document.getElementById('vital-signs-overview');
+    if (overviewContainer && data) {
+      let bpDisplay = '--/--';
+      if (data.blood_pressure) {
+        bpDisplay = `${data.blood_pressure.systolic_pressure || '-'}/${data.blood_pressure.diastolic_pressure || '-'}`;
+      }
+
+      let glucoseDisplay = '--';
+      if (data.blood_glucose) {
+        glucoseDisplay = data.blood_glucose.blood_glucose;
+      }
+
+      let hrDisplay = '--';
+      if (data.heart_rate) {
+        hrDisplay = data.heart_rate.heart_rate;
+      }
+
+      let tempDisplay = '--';
+      if (data.temperature) {
+        tempDisplay = data.temperature.temperature;
+      }
+
+      overviewContainer.innerHTML = `
+        <div class="stat-card primary">
+          <div class="stat-icon"><i class="fas fa-heart"></i></div>
+          <div class="stat-value">${bpDisplay}</div>
+          <div class="stat-label">血压 (mmHg)</div>
+        </div>
+        <div class="stat-card success">
+          <div class="stat-icon"><i class="fas fa-tint"></i></div>
+          <div class="stat-value">${glucoseDisplay}</div>
+          <div class="stat-label">血糖 (mmol/L)</div>
+        </div>
+        <div class="stat-card warning">
+          <div class="stat-icon"><i class="fas fa-pulse"></i></div>
+          <div class="stat-value">${hrDisplay}</div>
+          <div class="stat-label">心率 (次/分)</div>
+        </div>
+        <div class="stat-card info">
+          <div class="stat-icon"><i class="fas fa-thermometer-half"></i></div>
+          <div class="stat-value">${tempDisplay}</div>
+          <div class="stat-label">体温 (°C)</div>
+        </div>
+      `;
+    }
+
+    if (data.bp_trend && data.bp_trend.length > 0) {
+      renderBpChart(data.bp_trend);
+    }
+
+    if (data.bg_trend && data.bg_trend.length > 0) {
+      renderBgChart(data.bg_trend);
+    }
+  } catch (error) {
+    console.error('加载体征数据概览失败:', error);
+  }
+}
+
+function renderBpChart(data) {
+  const ctx = document.getElementById('bp-chart');
+  if (!ctx) return;
+
+  if (bpChart) {
+    bpChart.destroy();
+  }
+
+  bpChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.map(d => d.measurement_date),
+      datasets: [
+        {
+          label: '收缩压 (mmHg)',
+          data: data.map(d => d.systolic_pressure),
+          borderColor: '#667eea',
+          backgroundColor: 'rgba(102, 126, 234, 0.1)',
+          fill: true,
+          tension: 0.4
+        },
+        {
+          label: '舒张压 (mmHg)',
+          data: data.map(d => d.diastolic_pressure),
+          borderColor: '#764ba2',
+          backgroundColor: 'rgba(118, 75, 162, 0.1)',
+          fill: true,
+          tension: 0.4
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        title: {
+          display: true,
+          text: '血压趋势'
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: false,
+          min: 40
+        }
+      }
+    }
+  });
+}
+
+function renderBgChart(data) {
+  const ctx = document.getElementById('bg-chart');
+  if (!ctx) return;
+
+  if (bgChart) {
+    bgChart.destroy();
+  }
+
+  bgChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: data.map(d => `${d.measurement_date} ${d.measurement_time}`),
+      datasets: [{
+        label: '血糖 (mmol/L)',
+        data: data.map(d => d.blood_glucose),
+        backgroundColor: data.map(d => {
+          if (d.glucose_measurement_type === 'fasting') {
+            return 'rgba(16, 185, 129, 0.8)';
+          } else if (d.glucose_measurement_type === 'postprandial') {
+            return 'rgba(245, 158, 11, 0.8)';
+          }
+          return 'rgba(102, 126, 234, 0.8)';
+        }),
+        borderColor: data.map(d => {
+          if (d.glucose_measurement_type === 'fasting') {
+            return '#10b981';
+          } else if (d.glucose_measurement_type === 'postprandial') {
+            return '#f59e0b';
+          }
+          return '#667eea';
+        }),
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        title: {
+          display: true,
+          text: '血糖记录'
+        },
+        legend: {
+          labels: {
+            generateLabels: function(chart) {
+              return [
+                { text: '空腹血糖', fillStyle: 'rgba(16, 185, 129, 0.8)', strokeStyle: '#10b981' },
+                { text: '餐后血糖', fillStyle: 'rgba(245, 158, 11, 0.8)', strokeStyle: '#f59e0b' },
+                { text: '随机血糖', fillStyle: 'rgba(102, 126, 234, 0.8)', strokeStyle: '#667eea' }
+              ];
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+async function loadVitalSignsList() {
+  if (!currentHealthElderId) return;
+
+  try {
+    const response = await vitalSignsApi.getAll({ elder_id: currentHealthElderId, limit: 20 });
+    const items = response.data.items || [];
+    
+    const container = document.getElementById('vital-signs-list');
+    if (!container) return;
+
+    if (items.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <i class="fas fa-clipboard-list"></i>
+          <p>暂无体征数据记录</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = items.map(item => {
+      let values = [];
+      if (item.systolic_pressure || item.diastolic_pressure) {
+        values.push(`血压: ${item.systolic_pressure || '-'}/${item.diastolic_pressure || '-'}`);
+      }
+      if (item.blood_glucose) {
+        values.push(`血糖: ${item.blood_glucose}`);
+      }
+      if (item.heart_rate) {
+        values.push(`心率: ${item.heart_rate}`);
+      }
+      if (item.temperature) {
+        values.push(`体温: ${item.temperature}°C`);
+      }
+      if (item.weight) {
+        values.push(`体重: ${item.weight}kg`);
+      }
+
+      return `
+        <div class="list-group-item">
+          <div class="item-info">
+            <div class="item-title">
+              <i class="fas fa-chart-line" style="color: #667eea; margin-right: 8px;"></i>
+              ${item.measurement_date} ${item.measurement_time}
+            </div>
+            <div class="item-meta">
+              ${values.map(v => `<span>${v}</span>`).join('')}
+              ${item.device_type ? `<span><i class="fas fa-microchip"></i> ${getDeviceTypeText(item.device_type)}</span>` : ''}
+            </div>
+          </div>
+          <div class="item-actions">
+            <button class="btn btn-secondary btn-sm" onclick="editVitalSign(${item.id})">
+              <i class="fas fa-edit"></i>
+            </button>
+            <button class="btn btn-danger btn-sm" onclick="deleteVitalSign(${item.id})">
+              <i class="fas fa-trash"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (error) {
+    console.error('加载体征数据列表失败:', error);
+  }
+}
+
+function getDeviceTypeText(type) {
+  const types = {
+    'manual': '手动录入',
+    'blood_pressure_monitor': '智能血压计',
+    'blood_glucose_meter': '智能血糖仪',
+    'smartwatch': '智能手表',
+    'thermometer': '电子体温计',
+    'scale': '智能体重秤'
+  };
+  return types[type] || type;
+}
+
+function openVitalSignModal() {
+  document.getElementById('vital-sign-id').value = '';
+  document.getElementById('vital-sign-modal-title').textContent = '添加体征数据';
+  document.getElementById('vital-sign-form').reset();
+  
+  const today = new Date().toISOString().split('T')[0];
+  const now = new Date();
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  
+  document.getElementById('vital-sign-date').value = today;
+  document.getElementById('vital-sign-time').value = time;
+  
+  document.getElementById('vital-sign-modal').classList.add('active');
+}
+
+async function editVitalSign(id) {
+  try {
+    const response = await vitalSignsApi.getById(id);
+    const item = response.data;
+    
+    document.getElementById('vital-sign-id').value = item.id;
+    document.getElementById('vital-sign-modal-title').textContent = '编辑体征数据';
+    document.getElementById('vital-sign-date').value = item.measurement_date;
+    document.getElementById('vital-sign-time').value = item.measurement_time;
+    document.getElementById('vital-sign-systolic').value = item.systolic_pressure || '';
+    document.getElementById('vital-sign-diastolic').value = item.diastolic_pressure || '';
+    document.getElementById('vital-sign-heart-rate').value = item.heart_rate || '';
+    document.getElementById('vital-sign-glucose').value = item.blood_glucose || '';
+    document.getElementById('vital-sign-glucose-type').value = item.glucose_measurement_type || '';
+    document.getElementById('vital-sign-temperature').value = item.temperature || '';
+    document.getElementById('vital-sign-oxygen').value = item.oxygen_saturation || '';
+    document.getElementById('vital-sign-weight').value = item.weight || '';
+    document.getElementById('vital-sign-height').value = item.height || '';
+    document.getElementById('vital-sign-device').value = item.device_type || 'manual';
+    document.getElementById('vital-sign-notes').value = item.notes || '';
+    
+    document.getElementById('vital-sign-modal').classList.add('active');
+  } catch (error) {
+    console.error('获取体征数据失败:', error);
+    showToast('获取体征数据失败', 'error');
+  }
+}
+
+async function saveVitalSign() {
+  const id = document.getElementById('vital-sign-id').value;
+  const date = document.getElementById('vital-sign-date').value;
+  const time = document.getElementById('vital-sign-time').value;
+
+  if (!date || !time) {
+    showToast('请填写测量日期和时间', 'error');
+    return;
+  }
+
+  const data = {
+    elder_id: currentHealthElderId,
+    measurement_date: date,
+    measurement_time: time
+  };
+
+  const systolic = document.getElementById('vital-sign-systolic').value;
+  const diastolic = document.getElementById('vital-sign-diastolic').value;
+  if (systolic) data.systolic_pressure = parseInt(systolic);
+  if (diastolic) data.diastolic_pressure = parseInt(diastolic);
+
+  const heartRate = document.getElementById('vital-sign-heart-rate').value;
+  if (heartRate) data.heart_rate = parseInt(heartRate);
+
+  const glucose = document.getElementById('vital-sign-glucose').value;
+  if (glucose) {
+    data.blood_glucose = parseFloat(glucose);
+    data.glucose_measurement_type = document.getElementById('vital-sign-glucose-type').value;
+  }
+
+  const temperature = document.getElementById('vital-sign-temperature').value;
+  if (temperature) data.temperature = parseFloat(temperature);
+
+  const oxygen = document.getElementById('vital-sign-oxygen').value;
+  if (oxygen) data.oxygen_saturation = parseInt(oxygen);
+
+  const weight = document.getElementById('vital-sign-weight').value;
+  if (weight) data.weight = parseFloat(weight);
+
+  const height = document.getElementById('vital-sign-height').value;
+  if (height) data.height = parseFloat(height);
+
+  data.device_type = document.getElementById('vital-sign-device').value;
+  data.notes = document.getElementById('vital-sign-notes').value.trim();
+
+  try {
+    if (id) {
+      await vitalSignsApi.update(parseInt(id), data);
+      showToast('体征数据已更新', 'success');
+    } else {
+      await vitalSignsApi.create(data);
+      showToast('体征数据已添加', 'success');
+    }
+
+    document.getElementById('vital-sign-modal').classList.remove('active');
+    loadVitalSignsOverview();
+    loadVitalSignsList();
+  } catch (error) {
+    console.error('保存体征数据失败:', error);
+    showToast(error.message || '保存失败', 'error');
+  }
+}
+
+async function deleteVitalSign(id) {
+  if (!confirm('确定要删除这条体征数据吗？')) return;
+
+  try {
+    await vitalSignsApi.delete(id);
+    showToast('体征数据已删除', 'success');
+    loadVitalSignsOverview();
+    loadVitalSignsList();
+  } catch (error) {
+    console.error('删除体征数据失败:', error);
+    showToast('删除失败', 'error');
+  }
+}
+
+async function loadTodayMedication() {
+  if (!currentHealthElderId) return;
+
+  try {
+    const response = await medicationApi.getTodaySchedule(currentHealthElderId);
+    const data = response.data;
+
+    const stats = data.stats || {};
+    document.getElementById('today-total').textContent = stats.total || 0;
+    document.getElementById('today-taken').textContent = stats.taken || 0;
+    document.getElementById('today-pending').textContent = stats.pending || 0;
+    document.getElementById('today-missed').textContent = stats.missed || 0;
+
+    const schedule = data.schedule || [];
+    const container = document.getElementById('today-medication-list');
+
+    if (!container) return;
+
+    if (schedule.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <i class="fas fa-pills"></i>
+          <p>今日暂无用药计划</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = schedule.map(item => `
+      <div class="list-group-item">
+        <div class="item-info">
+          <div class="item-title">
+            <i class="fas fa-pills" style="color: ${getMedicationStatusColor(item.status)}; margin-right: 8px;"></i>
+            ${item.medication_name} - ${item.dosage}
+          </div>
+          <div class="item-meta">
+            <span><i class="fas fa-clock"></i> ${item.scheduled_time}</span>
+            ${item.administration_type ? `<span><i class="fas fa-utensils"></i> ${getAdministrationTypeText(item.administration_type)}</span>` : ''}
+            <span class="badge ${getMedicationStatusBadge(item.status)}">${getMedicationStatusText(item.status)}</span>
+          </div>
+        </div>
+        <div class="item-actions">
+          ${item.status === 'pending' ? `
+            <button class="btn btn-success btn-sm" onclick="confirmMedication(${item.reminder_id}, '${item.scheduled_date}', '${item.scheduled_time}')">
+              <i class="fas fa-check"></i> 确认服药
+            </button>
+          ` : ''}
+        </div>
+      </div>
+    `).join('');
+  } catch (error) {
+    console.error('加载今日用药计划失败:', error);
+  }
+}
+
+function getMedicationStatusColor(status) {
+  const colors = {
+    'pending': '#f59e0b',
+    'taken': '#10b981',
+    'missed': '#ef4444',
+    'skipped': '#6b7280'
+  };
+  return colors[status] || '#667eea';
+}
+
+function getMedicationStatusBadge(status) {
+  const badges = {
+    'pending': 'warning',
+    'taken': 'success',
+    'missed': 'danger',
+    'skipped': 'secondary'
+  };
+  return badges[status] || 'primary';
+}
+
+function getMedicationStatusText(status) {
+  const texts = {
+    'pending': '待确认',
+    'taken': '已服药',
+    'missed': '漏服',
+    'skipped': '跳过'
+  };
+  return texts[status] || status;
+}
+
+function getAdministrationTypeText(type) {
+  const types = {
+    'before_meal': '饭前服用',
+    'after_meal': '饭后服用',
+    'before_bed': '睡前服用',
+    'anytime': '随时服用',
+    'empty_stomach': '空腹服用'
+  };
+  return types[type] || type;
+}
+
+async function confirmMedication(reminderId, date, time) {
+  try {
+    await medicationApi.confirmMedication({
+      reminder_id: reminderId,
+      elder_id: currentHealthElderId,
+      scheduled_date: date,
+      scheduled_time: time,
+      status: 'taken',
+      confirmation_method: 'button'
+    });
+    showToast('已确认服药', 'success');
+    loadTodayMedication();
+  } catch (error) {
+    console.error('确认服药失败:', error);
+    showToast('确认失败', 'error');
+  }
+}
+
+async function loadMedicationList() {
+  if (!currentHealthElderId) return;
+
+  try {
+    const response = await medicationApi.getAll({ elder_id: currentHealthElderId });
+    const items = response.data.items || [];
+
+    const container = document.getElementById('medication-list');
+    if (!container) return;
+
+    if (items.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <i class="fas fa-pills"></i>
+          <p>暂无用药提醒</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = items.map(item => `
+      <div class="list-group-item">
+        <div class="item-info">
+          <div class="item-title">
+            <i class="fas fa-pills" style="color: #667eea; margin-right: 8px;"></i>
+            ${item.medication_name}
+            ${item.is_active ? '' : '<span class="badge secondary">已停用</span>'}
+          </div>
+          <div class="item-meta">
+            <span><i class="fas fa-capsules"></i> ${item.dosage}</span>
+            <span><i class="fas fa-clock"></i> ${getFrequencyText(item.frequency)}</span>
+            ${item.administration_time && item.administration_time.length > 0 ? 
+              `<span><i class="fas fa-calendar-times"></i> ${item.administration_time.join(', ')}</span>` : ''
+            }
+          </div>
+        </div>
+        <div class="item-actions">
+          <button class="btn btn-secondary btn-sm" onclick="editMedication(${item.id})">
+            <i class="fas fa-edit"></i>
+          </button>
+          <button class="btn btn-danger btn-sm" onclick="deleteMedication(${item.id})">
+            <i class="fas fa-trash"></i>
+          </button>
+        </div>
+      </div>
+    `).join('');
+  } catch (error) {
+    console.error('加载用药提醒列表失败:', error);
+  }
+}
+
+function getFrequencyText(frequency) {
+  const texts = {
+    'once_daily': '每日一次',
+    'twice_daily': '每日两次',
+    'three_times_daily': '每日三次',
+    'four_times_daily': '每日四次',
+    'before_bed': '睡前一次',
+    'as_needed': '按需服用'
+  };
+  return texts[frequency] || frequency;
+}
+
+function openMedicationModal() {
+  document.getElementById('medication-id').value = '';
+  document.getElementById('medication-modal-title').textContent = '添加用药提醒';
+  document.getElementById('medication-form').reset();
+  
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('medication-start-date').value = today;
+  
+  const container = document.getElementById('medication-times-container');
+  container.innerHTML = `
+    <div class="form-row" style="margin-bottom: 10px;">
+      <input type="time" class="medication-time-input" style="flex: 1; margin-right: 10px;">
+      <button type="button" class="btn btn-danger btn-sm remove-time-btn" style="padding: 5px 10px;">
+        <i class="fas fa-minus"></i>
+      </button>
+    </div>
+  `;
+  
+  document.querySelectorAll('.sharing-scope:not(#scope-all)').forEach(cb => {
+    cb.checked = false;
+    cb.disabled = false;
+  });
+  const scopeAll = document.getElementById('scope-all');
+  if (scopeAll) scopeAll.checked = false;
+  
+  document.getElementById('medication-modal').classList.add('active');
+}
+
+function addMedicationTime() {
+  const container = document.getElementById('medication-times-container');
+  const newRow = document.createElement('div');
+  newRow.className = 'form-row';
+  newRow.style.marginBottom = '10px';
+  newRow.innerHTML = `
+    <input type="time" class="medication-time-input" style="flex: 1; margin-right: 10px;">
+    <button type="button" class="btn btn-danger btn-sm remove-time-btn" style="padding: 5px 10px;">
+      <i class="fas fa-minus"></i>
+    </button>
+  `;
+  container.appendChild(newRow);
+}
+
+async function editMedication(id) {
+  try {
+    const response = await medicationApi.getById(id);
+    const item = response.data;
+    
+    document.getElementById('medication-id').value = item.id;
+    document.getElementById('medication-modal-title').textContent = '编辑用药提醒';
+    document.getElementById('medication-name').value = item.medication_name || '';
+    document.getElementById('medication-generic').value = item.generic_name || '';
+    document.getElementById('medication-dosage').value = item.dosage || '';
+    document.getElementById('medication-frequency').value = item.frequency || '';
+    document.getElementById('medication-admin-type').value = item.administration_type || '';
+    document.getElementById('medication-start-date').value = item.duration_start || '';
+    document.getElementById('medication-end-date').value = item.duration_end || '';
+    document.getElementById('medication-quantity').value = item.quantity || '';
+    document.getElementById('medication-refill').value = item.refill_threshold || '';
+    document.getElementById('medication-physician').value = item.physician_name || '';
+    document.getElementById('medication-indication').value = item.indication || '';
+    document.getElementById('medication-side-effects').value = item.side_effects || '';
+    
+    const container = document.getElementById('medication-times-container');
+    container.innerHTML = '';
+    
+    if (item.administration_time && item.administration_time.length > 0) {
+      item.administration_time.forEach(time => {
+        const newRow = document.createElement('div');
+        newRow.className = 'form-row';
+        newRow.style.marginBottom = '10px';
+        newRow.innerHTML = `
+          <input type="time" class="medication-time-input" style="flex: 1; margin-right: 10px;" value="${time}">
+          <button type="button" class="btn btn-danger btn-sm remove-time-btn" style="padding: 5px 10px;">
+            <i class="fas fa-minus"></i>
+          </button>
+        `;
+        container.appendChild(newRow);
+      });
+    }
+    
+    document.getElementById('medication-modal').classList.add('active');
+  } catch (error) {
+    console.error('获取用药提醒失败:', error);
+    showToast('获取用药提醒失败', 'error');
+  }
+}
+
+async function saveMedication() {
+  const id = document.getElementById('medication-id').value;
+  const name = document.getElementById('medication-name').value.trim();
+  const dosage = document.getElementById('medication-dosage').value.trim();
+  const frequency = document.getElementById('medication-frequency').value;
+
+  if (!name || !frequency) {
+    showToast('请填写药品名称和用药频率', 'error');
+    return;
+  }
+
+  const timeInputs = document.querySelectorAll('.medication-time-input');
+  const times = [];
+  timeInputs.forEach(input => {
+    if (input.value) {
+      times.push(input.value);
+    }
+  });
+
+  if (times.length === 0) {
+    showToast('请至少添加一个用药时间', 'error');
+    return;
+  }
+
+  const data = {
+    elder_id: currentHealthElderId,
+    medication_name: name,
+    generic_name: document.getElementById('medication-generic').value.trim(),
+    dosage: dosage,
+    frequency: frequency,
+    administration_time: times,
+    administration_type: document.getElementById('medication-admin-type').value,
+    duration_start: document.getElementById('medication-start-date').value,
+    duration_end: document.getElementById('medication-end-date').value,
+    quantity: document.getElementById('medication-quantity').value ? parseInt(document.getElementById('medication-quantity').value) : null,
+    refill_threshold: document.getElementById('medication-refill').value ? parseInt(document.getElementById('medication-refill').value) : null,
+    physician_name: document.getElementById('medication-physician').value.trim(),
+    indication: document.getElementById('medication-indication').value.trim(),
+    side_effects: document.getElementById('medication-side-effects').value.trim()
+  };
+
+  try {
+    if (id) {
+      await medicationApi.update(parseInt(id), data);
+      showToast('用药提醒已更新', 'success');
+    } else {
+      await medicationApi.create(data);
+      showToast('用药提醒已添加', 'success');
+    }
+
+    document.getElementById('medication-modal').classList.remove('active');
+    loadTodayMedication();
+    loadMedicationList();
+  } catch (error) {
+    console.error('保存用药提醒失败:', error);
+    showToast(error.message || '保存失败', 'error');
+  }
+}
+
+async function deleteMedication(id) {
+  if (!confirm('确定要删除这条用药提醒吗？')) return;
+
+  try {
+    await medicationApi.delete(id);
+    showToast('用药提醒已删除', 'success');
+    loadTodayMedication();
+    loadMedicationList();
+  } catch (error) {
+    console.error('删除用药提醒失败:', error);
+    showToast('删除失败', 'error');
+  }
+}
+
+async function loadSharingList() {
+  if (!currentHealthElderId) return;
+
+  try {
+    const response = await healthSharingApi.getAll({ elder_id: currentHealthElderId });
+    const items = response.data.items || [];
+
+    const container = document.getElementById('sharing-list');
+    if (!container) return;
+
+    if (items.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <i class="fas fa-share-alt"></i>
+          <p>暂无健康档案授权</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = items.map(item => `
+      <div class="list-group-item">
+        <div class="item-info">
+          <div class="item-title">
+            <i class="fas fa-share-alt" style="color: #667eea; margin-right: 8px;"></i>
+            ${item.recipient_name}
+            <span class="badge ${item.is_active ? 'success' : 'secondary'}">
+              ${item.is_active ? '有效' : '已撤销'}
+            </span>
+          </div>
+          <div class="item-meta">
+            <span><i class="fas fa-building"></i> ${getShareTypeText(item.share_type)}</span>
+            <span><i class="fas fa-calendar"></i> ${item.start_date}${item.end_date ? ' 至 ' + item.end_date : (item.is_permanent ? ' (永久)' : '')}</span>
+            ${item.share_code ? `<span><i class="fas fa-qrcode"></i> 分享码: ${item.share_code}</span>` : ''}
+            ${item.view_count !== undefined ? `<span><i class="fas fa-eye"></i> 已查看 ${item.view_count} 次</span>` : ''}
+          </div>
+        </div>
+        <div class="item-actions">
+          <button class="btn btn-secondary btn-sm" onclick="viewSharingDetail(${item.id})">
+            <i class="fas fa-eye"></i> 详情
+          </button>
+          ${item.is_active ? `
+            <button class="btn btn-warning btn-sm" onclick="revokeSharing(${item.id})">
+              <i class="fas fa-ban"></i> 撤销
+            </button>
+          ` : ''}
+        </div>
+      </div>
+    `).join('');
+  } catch (error) {
+    console.error('加载授权列表失败:', error);
+  }
+}
+
+function getShareTypeText(type) {
+  const texts = {
+    'hospital': '社区医院',
+    'doctor': '家庭医生',
+    'institution': '养老机构'
+  };
+  return texts[type] || type;
+}
+
+function openSharingModal() {
+  document.getElementById('sharing-id').value = '';
+  document.getElementById('sharing-modal-title').textContent = '创建健康档案授权';
+  document.getElementById('sharing-form').reset();
+  
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('sharing-start-date').value = today;
+  
+  document.getElementById('sharing-end-date').disabled = false;
+  const permanentCheckbox = document.getElementById('sharing-permanent');
+  if (permanentCheckbox) permanentCheckbox.checked = false;
+  
+  document.querySelectorAll('.sharing-scope:not(#scope-all)').forEach(cb => {
+    cb.checked = false;
+    cb.disabled = false;
+  });
+  const scopeAll = document.getElementById('scope-all');
+  if (scopeAll) scopeAll.checked = false;
+  
+  document.getElementById('sharing-modal').classList.add('active');
+}
+
+async function viewSharingDetail(id) {
+  try {
+    const response = await healthSharingApi.getById(id);
+    const item = response.data;
+    
+    const content = document.getElementById('sharing-detail-content');
+    content.innerHTML = `
+      <div class="form-group">
+        <label>授权类型</label>
+        <p style="margin: 5px 0;">${getShareTypeText(item.share_type)}</p>
+      </div>
+      <div class="form-group">
+        <label>接收方</label>
+        <p style="margin: 5px 0;">${item.recipient_name}</p>
+      </div>
+      ${item.recipient_contact ? `
+        <div class="form-group">
+          <label>联系方式</label>
+          <p style="margin: 5px 0;">${item.recipient_contact}</p>
+        </div>
+      ` : ''}
+      <div class="form-group">
+        <label>授权有效期</label>
+        <p style="margin: 5px 0;">${item.start_date}${item.end_date ? ' 至 ' + item.end_date : (item.is_permanent ? ' (永久有效)' : '')}</p>
+      </div>
+      <div class="form-group">
+        <label>访问范围</label>
+        <p style="margin: 5px 0;">${item.access_scope ? item.access_scope.map(s => getAccessScopeText(s)).join(', ') : ''}</p>
+      </div>
+      ${item.share_code ? `
+        <div class="form-group">
+          <label>分享码</label>
+          <p style="margin: 5px 0; font-size: 24px; font-weight: bold; font-family: monospace; color: #667eea; letter-spacing: 4px;">
+            ${item.share_code}
+          </p>
+        </div>
+      ` : ''}
+      <div class="form-group">
+        <label>状态</label>
+        <p style="margin: 5px 0;">
+          <span class="badge ${item.is_active ? 'success' : 'secondary'}">
+            ${item.is_active ? '有效' : '已撤销'}
+          </span>
+        </p>
+      </div>
+      ${item.view_count !== undefined ? `
+        <div class="form-group">
+          <label>查看次数</label>
+          <p style="margin: 5px 0;">${item.view_count} 次</p>
+        </div>
+      ` : ''}
+    `;
+    
+    document.getElementById('sharing-detail-modal').classList.add('active');
+  } catch (error) {
+    console.error('获取授权详情失败:', error);
+    showToast('获取授权详情失败', 'error');
+  }
+}
+
+function getAccessScopeText(scope) {
+  const texts = {
+    'vital_signs': '体征数据',
+    'medication': '用药记录',
+    'medical_history': '病史信息',
+    'service_records': '服务记录',
+    'all': '全部档案'
+  };
+  return texts[scope] || scope;
+}
+
+async function saveSharing() {
+  const type = document.getElementById('sharing-type').value;
+  const recipient = document.getElementById('sharing-recipient').value.trim();
+  const startDate = document.getElementById('sharing-start-date').value;
+  const isPermanent = document.getElementById('sharing-permanent').checked;
+  const endDate = isPermanent ? null : document.getElementById('sharing-end-date').value;
+
+  if (!type || !recipient || !startDate) {
+    showToast('请填写授权类型、接收方和开始日期', 'error');
+    return;
+  }
+
+  const scopeAll = document.getElementById('scope-all').checked;
+  let accessScope = [];
+  
+  if (scopeAll) {
+    accessScope = ['all'];
+  } else {
+    document.querySelectorAll('.sharing-scope:not(#scope-all):checked').forEach(cb => {
+      accessScope.push(cb.value);
+    });
+    
+    if (accessScope.length === 0) {
+      showToast('请至少选择一个访问范围', 'error');
+      return;
+    }
+  }
+
+  const data = {
+    elder_id: currentHealthElderId,
+    share_type: type,
+    recipient_name: recipient,
+    recipient_id: document.getElementById('sharing-recipient-id').value.trim(),
+    recipient_contact: document.getElementById('sharing-contact').value.trim(),
+    share_purpose: document.getElementById('sharing-purpose').value.trim(),
+    access_scope: accessScope,
+    start_date: startDate,
+    end_date: endDate,
+    is_permanent: isPermanent ? 1 : 0
+  };
+
+  try {
+    const response = await healthSharingApi.create(data);
+    showToast(`授权已创建，分享码: ${response.data.share_code}`, 'success');
+    document.getElementById('sharing-modal').classList.remove('active');
+    loadSharingList();
+  } catch (error) {
+    console.error('创建授权失败:', error);
+    showToast(error.message || '创建失败', 'error');
+  }
+}
+
+async function revokeSharing(id) {
+  if (!confirm('确定要撤销这个授权吗？撤销后将无法恢复。')) return;
+
+  try {
+    await healthSharingApi.revoke(id);
+    showToast('授权已撤销', 'success');
+    loadSharingList();
+  } catch (error) {
+    console.error('撤销授权失败:', error);
+    showToast('撤销失败', 'error');
   }
 }

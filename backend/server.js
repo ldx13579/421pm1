@@ -10,6 +10,9 @@ const authRoutes = require('./routes/auth');
 const eldersRoutes = require('./routes/elders');
 const appointmentsRoutes = require('./routes/appointments');
 const serviceRecordsRoutes = require('./routes/service-records');
+const vitalSignsRoutes = require('./routes/vital-signs');
+const medicationRoutes = require('./routes/medication');
+const healthSharingRoutes = require('./routes/health-sharing');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -24,6 +27,9 @@ app.use('/api/auth', authRoutes);
 app.use('/api/elders', eldersRoutes);
 app.use('/api/appointments', appointmentsRoutes);
 app.use('/api/service-records', serviceRecordsRoutes);
+app.use('/api/vital-signs', vitalSignsRoutes);
+app.use('/api/medication', medicationRoutes);
+app.use('/api/health-sharing', healthSharingRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({
